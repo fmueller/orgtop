@@ -326,7 +326,7 @@ func renderStreamBody(lines []string, view viewport, width, height, focus int, s
 		visible = visible[:height]
 	}
 
-	rendered := make([]string, 0, max(len(visible), height))
+	rendered := make([]string, max(len(visible), height))
 	for index, line := range visible {
 		rowIndex := offset + index
 		if rowIndex == focus {
@@ -334,10 +334,7 @@ func renderStreamBody(lines []string, view viewport, width, height, focus int, s
 		} else {
 			line = shorten(line, width)
 		}
-		rendered = append(rendered, bodyStyle.Render(line))
-	}
-	for len(rendered) < height {
-		rendered = append(rendered, "")
+		rendered[index] = bodyStyle.Render(line)
 	}
 	return strings.Join(rendered, "\n")
 }

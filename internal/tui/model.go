@@ -472,12 +472,9 @@ func renderBody(lines []string, view viewport, width, height int) string {
 		visible = visible[:height]
 	}
 
-	rendered := make([]string, 0, max(len(visible), height))
-	for _, line := range visible {
-		rendered = append(rendered, bodyStyle.Render(shorten(line, width)))
-	}
-	for len(rendered) < height {
-		rendered = append(rendered, "")
+	rendered := make([]string, max(len(visible), height))
+	for index, line := range visible {
+		rendered[index] = bodyStyle.Render(shorten(line, width))
 	}
 	return strings.Join(rendered, "\n")
 }

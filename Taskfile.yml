@@ -109,10 +109,8 @@ tasks:
         --invert-bitwise --invert-bwassign --remove-self-assignments
     cmds:
       - go clean -testcache
-      # gremlins runs one test binary per worker, so the gate takes the cores a
-      # hosted runner has. Halving them was tried against the reclamations the
-      # internal/tui shard keeps hitting and changed nothing: the package peaks
-      # at 241MB and died sooner at two workers than at four.
+      # The shard timeout assumes one gremlins worker per hosted runner core.
+      # Fewer workers cannot bound a single mutant's allocation loop.
       # Guarded by TestMutationShardsLeaveTheRunnerHeadroom.
       #
       # gremlins walks the module directory, so a nested worktree checkout under

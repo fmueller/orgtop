@@ -614,15 +614,7 @@ func TestMergedReportNamesPackagesThatDidNotReport(t *testing.T) {
 // from the other or from what the repository decided.
 const mutationEfficacyFloor float64 = 85
 
-// mutationGateWorkers is how many mutants the weekly gate tests at once, one
-// core of a hosted runner each. It was briefly halved on the theory that four
-// concurrent test binaries exhausted the runner internal/tui kept losing, but
-// the whole package mutates at a 241MB peak and halving the workers moved the
-// reclamation from 9m22s to 8m11s, so memory was never the cause.
-//
-// Pinned rather than capped: mutationShardTimeoutMinutes is calibrated against
-// this exact count, so a change either way invalidates the wall clock a shard
-// is given.
+// mutationShardTimeoutMinutes is calibrated for this exact worker count.
 const mutationGateWorkers float64 = 4
 
 // mutationShardTimeoutMinutes is the wall clock a single mutation shard is
@@ -670,15 +662,6 @@ func TestMutationShardRetriesItsGate(t *testing.T) {
 	}
 }
 
-// TestMutationShardsLeaveTheRunnerHeadroom keeps a shard inside what a hosted
-// runner will actually give it. gremlins runs one full test binary per worker,
-// and a four-core runner driving four of the TUI suite at once was reclaimed
-// mid-run twice — exit status 143, "the runner has received a shutdown signal"
-// — once at 41 minutes unsharded and once nine minutes into the internal/tui
-// shard, while the same shard had finished in 18 minutes an hour earlier. A
-// reclaimed job skips even its `if: always()` steps, so it reports nothing at
-// all: half the cores, with room left for the test binaries themselves, buys a
-// verdict that arrives.
 func TestMutationShardsLeaveTheRunnerHeadroom(t *testing.T) {
 	t.Parallel()
 

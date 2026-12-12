@@ -142,14 +142,18 @@ type patternScan struct {
 
 func (s *patternScan) run() error {
 	s.segmentLiteralOnly = true
-	for i := 0; i < len(s.pattern); {
-		switch s.pattern[i] {
+	next := 0
+	for i, r := range s.pattern {
+		if i < next {
+			continue
+		}
+		switch r {
 		case '\\':
 			width, err := s.escape(i)
 			if err != nil {
 				return err
 			}
-			i += width
+			next = i + width
 		case ':':
 			return patternFault(s.pattern, i, "more than one unescaped colon")
 		case '/':
@@ -158,17 +162,14 @@ func (s *patternScan) run() error {
 			}
 			s.tokens = append(s.tokens, domain.SeparatorToken())
 			s.openSegment(i)
-			i++
 		case '*':
 			width, err := s.stars(i)
 			if err != nil {
 				return err
 			}
-			i += width
+			next = i + width
 		default:
-			_, width := utf8.DecodeRuneInString(s.pattern[i:])
-			s.literal(s.pattern[i : i+width])
-			i += width
+			s.literal(string(r))
 		}
 	}
 	return s.closeSegment(s.separatorOffset)
