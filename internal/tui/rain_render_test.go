@@ -467,6 +467,19 @@ func TestRainReportsAnEmptySnapshotExplicitly(t *testing.T) {
 	}
 }
 
+func TestRainDistinguishesUnknownCoverageFromAnEmptySnapshot(t *testing.T) {
+	repository := "acme/api"
+	scopes := scopeSet(t, pathScope(t, repository, "src"), pathScope(t, repository, "docs"))
+	event := rainEvidence(t, "push", repository, time.Minute)
+	event.Outcome = domain.IncompleteOutcome("missing page")
+	model := rainModel(t, scopes, []domain.EventEvidence{event}, narrowWidth, narrowHeight)
+
+	content := model.View().Content
+	if !strings.Contains(content, "No confirmed activity · 2 unknown") || strings.Contains(content, noRecentActivity) {
+		t.Errorf("Rain should report both unresolved path memberships:\n%s", content)
+	}
+}
+
 // TestRainPageKeysWrapAcrossFixedPages guards RG-006 paging: `]` and `[` move
 // one fixed page and wrap at both ends.
 func TestRainPageKeysWrapAcrossFixedPages(t *testing.T) {

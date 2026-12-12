@@ -11,6 +11,11 @@ workflow refuses to publish otherwise.
 
 ## [Unreleased]
 
+### Fixed
+
+- Rain now distinguishes unresolved path membership from a confirmed lack of
+  activity in its empty-state message.
+
 ## [0.2.0]
 
 ### Added

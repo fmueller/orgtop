@@ -139,7 +139,7 @@ func rainHeadingLine(field rainField, tokens map[domain.ScopeIdentity]string, wi
 // explicit state exactly as the other views do: a snapshot that does not exist
 // yet, or one that failed, is never drawn as a quiet field.
 func rainFieldLines(field rainField, state State, set charset, capability colorCapability, width, height int) []string {
-	if line := rainStateLine(state.Freshness, field.counts.candidates); line != "" {
+	if line := rainStateLine(state, field.counts.candidates); line != "" {
 		lines := make([]string, max(height, 1))
 		lines[0] = bodyStyle.Render(shorten(line, width))
 		return lines
@@ -153,17 +153,20 @@ func rainFieldLines(field rainField, state State, set charset, capability colorC
 
 // rainStateLine returns the single explicit line Rain renders in place of its
 // field, or the empty string when the field has candidates to draw.
-func rainStateLine(freshness Freshness, candidates int) string {
-	switch freshness {
+func rainStateLine(state State, candidates int) string {
+	switch state.Freshness {
 	case FreshnessLoading:
 		return "Loading recent activity…"
 	case FreshnessError:
 		return "Recent activity is unavailable"
 	}
-	if candidates == 0 {
-		return noRecentActivity
+	if candidates != 0 {
+		return ""
 	}
-	return ""
+	if unknown, _ := pathCoverage(state.Scoped.Aggregates()); unknown > 0 {
+		return fmt.Sprintf("%s%s%d unknown", noConfirmedActivity, separator, unknown)
+	}
+	return noRecentActivity
 }
 
 // rainFieldRow draws one field row across every visible column.

@@ -356,6 +356,11 @@ it is inside the selected recency window. `-` selects the next shorter window
 and `+` the next longer one; neither wraps at its end. The context line under
 the field states the selection as `window 24h`.
 
+When path membership is unresolved, Rain replaces `No recent activity in retained
+snapshot` with `No confirmed activity · U unknown`. As in the `PATH ?` badge,
+`U` counts unresolved path memberships across the retained snapshot, regardless
+of the window.
+
 | Window | Keeps an event for |
 |---|---|
 | `15m` | 15 minutes |
