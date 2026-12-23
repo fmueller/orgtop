@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2026-10-20T19:48:48Z"
+updated_at: "2026-12-23T19:31:47Z"
 active_spec_version: v0.2.0
 active_spec_path: specs/v0.2.0.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: No eligible task is ready
+next_action: No active-spec task is ready
 last_verification_result: pass for T-118-extension-usage-name at 2026-10-20T19:48:47Z
 relevant_artifacts: []
 continuation_notes:
@@ -38,7 +38,7 @@ continuation_notes:
 
 ## Next Action
 
-- No eligible task is ready
+- No active-spec task is ready
 
 ## Relevant Artifacts
 
@@ -50,7 +50,7 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 0
+- todo: 8
 - in_progress: 0
 - completed: 130
 - blocked: 0
