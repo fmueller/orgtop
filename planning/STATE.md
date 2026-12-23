@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-23T19:31:47Z"
+updated_at: "2026-12-23T20:15:40Z"
 active_spec_version: v0.2.0
 active_spec_path: specs/v0.2.0.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: No active-spec task is ready
-last_verification_result: pass for T-118-extension-usage-name at 2026-10-20T19:48:47Z
+next_action: Select the next eligible task
+last_verification_result: pass for T-135-describe-merged-pull-requests-as-merged at 2026-12-23T20:15:40Z
 relevant_artifacts: []
 continuation_notes:
     - This repository is using manual Taskrail-style workflow scaffolding until the product replaces more of the bootstrap steps.
@@ -34,11 +34,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-118-extension-usage-name at 2026-10-20T19:48:47Z
+- pass for T-135-describe-merged-pull-requests-as-merged at 2026-12-23T20:15:40Z
 
 ## Next Action
 
-- No active-spec task is ready
+- Select the next eligible task
 
 ## Relevant Artifacts
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 8
+- todo: 7
 - in_progress: 0
-- completed: 130
+- completed: 131
 - blocked: 0
 - cancelled: 0

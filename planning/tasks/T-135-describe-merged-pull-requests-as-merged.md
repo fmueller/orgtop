@@ -1,12 +1,11 @@
 ---
 id: T-135-describe-merged-pull-requests-as-merged
 title: Describe merged pull requests as merged
-status: todo
+status: completed
 priority: high
-spec_ref: specs/v0.3.0.md#event-wording-and-source-links
-dependencies:
-    - T-131-ready-the-documentation-guards-for-v0-3-0
-updated_at: "2026-12-23T19:31:47Z"
+spec_ref: specs/v0.2.0.md#scope-aware-overview-and-stream
+dependencies: []
+updated_at: "2026-12-23T20:15:40Z"
 ---
 
 # T-135-describe-merged-pull-requests-as-merged Describe merged pull requests as merged
@@ -15,11 +14,13 @@ updated_at: "2026-12-23T19:31:47Z"
 
 GitHub now reports a merge as a pull-request event with the action `merged` and no
 `merged` field. `pullRequestVerb` recognizes only `closed` with `merged: true`, so
-OrgTop describes real merges as `updated #N`. Implements FR-008.
+OrgTop describes real merges as `updated #N`. Planned as FR-008 of v0.3.0 and moved
+to v0.2.0 at the maintainer's request before that release was tagged.
 
 ## Acceptance
 
-- A-011 holds for all three payload forms.
+- `merged`, and `closed` with `merged: true`, read `merged #N`. `closed` without the
+  flag reads `closed #N`.
 - Other actions keep their current wording.
 
 ## Test Expectations
@@ -36,7 +37,7 @@ OrgTop describes real merges as `updated #N`. Implements FR-008.
 - File: `internal/github/normalize.go` (`pullRequestVerb`).
 - Observed on 2026-12-23 in `cli/cli`, `grafana/grafana`, and `kubernetes/kubernetes`
   event pages.
-- Independent of the Stream work. If the maintainer ships this fix in v0.2.0, follow
-  the cut steps in the spec's Appetite section.
 - Required reading: `AGENTS.md`, the spec sections named here, and the files named
   here. Read `specs/v0.2.0.md` only at the sections a test or comment cites.
+- 2026-12-23T20:15:40Z: Merged action reads merged #N; regression case failed as 'updated #42' before the fix; task check passes.
+- 2026-12-23T20:15:40Z: verification pass

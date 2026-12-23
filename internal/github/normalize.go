@@ -191,6 +191,8 @@ func pullRequestVerb(detail *detailPayload) string {
 		return "opened"
 	case "reopened":
 		return "reopened"
+	case "merged":
+		return "merged"
 	case "closed":
 		if detail.PullRequest != nil && detail.PullRequest.Merged {
 			return "merged"

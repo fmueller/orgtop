@@ -3,10 +3,10 @@ id: T-136-show-the-github-link-in-event-detail
 title: Show the GitHub link in event detail
 status: todo
 priority: low
-spec_ref: specs/v0.3.0.md#event-wording-and-source-links
+spec_ref: specs/v0.3.0.md#source-links
 dependencies:
     - T-134-narrow-stream-by-category-actor-and-pull-request
-updated_at: "2026-12-23T19:31:47Z"
+updated_at: "2026-12-23T20:13:47Z"
 ---
 
 # T-136-show-the-github-link-in-event-detail Show the GitHub link in event detail
@@ -38,8 +38,7 @@ link the adapter can build from validated identities. Implements FR-007.
   `internal/tui/stream_detail.go`, and their tests.
 - Use `domain.NormalizeObjectSHA` and `Repository.String()`. A comment on a pull
   request is recognized by `issue.pull_request`, as `classifyIssueComment` does.
-- Depends on the conditions task only to avoid parallel edits to Stream code. The
-  merge-wording task edits the same `normalize.go`; do not run the two in parallel.
+- Depends on the conditions task only to avoid parallel edits to Stream code.
 - First cut if the release exceeds its appetite.
 - Required reading: `AGENTS.md`, the spec sections named here, and the files named
   here. Read `specs/v0.2.0.md` only at the sections a test or comment cites.

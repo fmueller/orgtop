@@ -6,7 +6,6 @@ priority: medium
 spec_ref: specs/v0.3.0.md#investigation-documentation-and-readiness
 dependencies:
     - T-134-narrow-stream-by-category-actor-and-pull-request
-    - T-135-describe-merged-pull-requests-as-merged
     - T-136-show-the-github-link-in-event-detail
 updated_at: "2026-12-23T19:31:47Z"
 ---

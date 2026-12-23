@@ -1,0 +1,10 @@
+[
+  {
+    "id": "2005",
+    "type": "PullRequestEvent",
+    "actor": {"login": "hubot"},
+    "repo": {"name": "acme/backend"},
+    "payload": {"action": "merged", "number": 42, "pull_request": {"number": 42}},
+    "created_at": "2026-08-22T09:04:00Z"
+  }
+]

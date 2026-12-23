@@ -113,6 +113,17 @@ func TestNormalizeEventsByCategory(t *testing.T) {
 			description: "merged #42",
 		},
 		{
+			name:        "pull request merged by the merged action",
+			fixture:     "pull_request_merged_action.json",
+			id:          "2005",
+			occurredAt:  "2026-08-22T09:04:00Z",
+			actor:       "hubot",
+			category:    domain.CategoryPullRequest,
+			entityKind:  domain.EntityPullRequest,
+			entityRef:   "#42",
+			description: "merged #42",
+		},
+		{
 			name:        "pull request reopened",
 			fixture:     "pull_request_reopened.json",
 			id:          "2004",

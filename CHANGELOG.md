@@ -11,11 +11,6 @@ workflow refuses to publish otherwise.
 
 ## [Unreleased]
 
-### Fixed
-
-- Rain now distinguishes unresolved path membership from a confirmed lack of
-  activity in its empty-state message.
-
 ## [0.2.0]
 
 ### Added
@@ -72,6 +67,10 @@ workflow refuses to publish otherwise.
 
 ### Fixed
 
+- Merged pull requests read `merged #N` again. GitHub changed how its events
+  report a merge, and OrgTop had been showing `updated #N`.
+- Rain now distinguishes unresolved path membership from a confirmed lack of
+  activity in its empty-state message.
 - `gh orgtop --help` and invalid-flag usage show `gh orgtop` instead of the
   extension executable's filename. Direct `orgtop` usage is unchanged.
 - Automatic refresh respects both source and enrichment retry deadlines,
