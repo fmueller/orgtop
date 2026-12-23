@@ -10,9 +10,10 @@ import (
 )
 
 // TestWorkflowPathLanesAreExactMirrors guards the two-lane split: ci.yml ignores
-// the doc and planning paths that planning.yml claims, so every changed file
-// lands in exactly one lane. If the two lists drift, files fall between the lanes
+// the doc and planning paths that planning.yml claims on push, so every pushed
+// file lands in exactly one lane. If the lists drift, files fall between the lanes
 // and are validated by nothing at all — a failure mode with no other symptom.
+// planning.yml runs on every pull request, so it declares no list there.
 func TestWorkflowPathLanesAreExactMirrors(t *testing.T) {
 	t.Parallel()
 
@@ -22,7 +23,6 @@ func TestWorkflowPathLanesAreExactMirrors(t *testing.T) {
 	lanes := map[string][]string{
 		"ci.yml pull_request paths-ignore": stringSlice(nodeAt(ci, "on", "pull_request", "paths-ignore")),
 		"ci.yml push paths-ignore":         stringSlice(nodeAt(ci, "on", "push", "paths-ignore")),
-		"planning.yml pull_request paths":  stringSlice(nodeAt(planning, "on", "pull_request", "paths")),
 		"planning.yml push paths":          stringSlice(nodeAt(planning, "on", "push", "paths")),
 	}
 
@@ -39,6 +39,28 @@ func TestWorkflowPathLanesAreExactMirrors(t *testing.T) {
 	}
 }
 
+// TestRequiredCheckReportsOnEveryPullRequest protects the check the ruleset on
+// main requires by name. Any trigger filter or a renamed job would leave pull
+// requests waiting forever for a status that is never reported.
+func TestRequiredCheckReportsOnEveryPullRequest(t *testing.T) {
+	t.Parallel()
+
+	planning := loadYAML(t, planningWorkflow)
+
+	trigger := nodeAt(planning, "on", "pull_request")
+	if trigger == nil {
+		t.Fatal("planning.yml must run on pull_request")
+	}
+	if filters := mappingKeys(trigger); len(filters) > 0 {
+		t.Errorf("planning.yml pull_request must declare no filter, got %v", filters)
+	}
+
+	name := nodeAt(planning, "jobs", "validate", "name")
+	if name == nil || name.Value != "Planning + docs checks" {
+		t.Error(`the job the main ruleset requires must keep the name "Planning + docs checks"`)
+	}
+}
+
 // TestPlanningLaneCoversCommittedPlanningPaths keeps the lane split honest as the
 // repository grows: a planning or specification directory that no lane claims is
 // gated by ci.yml, which is exactly the expensive matrix the split exists to
@@ -46,7 +68,7 @@ func TestWorkflowPathLanesAreExactMirrors(t *testing.T) {
 func TestPlanningLaneCoversCommittedPlanningPaths(t *testing.T) {
 	t.Parallel()
 
-	lane := stringSlice(nodeAt(loadYAML(t, planningWorkflow), "on", "pull_request", "paths"))
+	lane := stringSlice(nodeAt(loadYAML(t, planningWorkflow), "on", "push", "paths"))
 
 	for _, required := range []string{
 		".agents/skills/**",

@@ -74,8 +74,9 @@ Two lanes split the work by what changed:
   feedback; pushes to `main` and manual dispatch run all of it.
 - `Planning checks` is the fast lane for planning, spec, doc, and agent-skill
   changes. It keeps the Taskrail and skill-mirror gates without starting the
-  matrix. Its trigger paths are the exact mirror of the paths `CI` ignores, and
-  `TestWorkflowPathLanesAreExactMirrors` fails when they drift.
+  matrix. On pushes to `main`, its trigger paths are the exact mirror of the
+  paths `CI` ignores, and `TestWorkflowPathLanesAreExactMirrors` fails when they
+  drift. It runs on every pull request, because `main` requires its check.
 
 `task test:mutate` runs differential [Gremlins](https://gremlins.dev/) mutation
 testing against `main` (`BASE=<ref>` overrides it). The full gate runs weekly

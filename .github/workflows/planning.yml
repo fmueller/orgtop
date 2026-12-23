@@ -5,26 +5,15 @@ name: Planning checks
 # preserves the gates that matter exactly when those files change — tracked-work
 # state validation and spec coverage — without spinning up
 # the build/test matrix. A gate guarding committed planning content has to live
-# here: ci.yml never runs for a change that touches only these paths. The `paths:`
-# set below is the exact mirror of the paths ignored by ci.yml; keep them
+# here: ci.yml never runs for a change that touches only these paths. The push
+# `paths:` set below is the exact mirror of the paths ignored by ci.yml; keep them
 # identical. Guarded by TestWorkflowPathLanesAreExactMirrors.
 #
-# main currently has no branch protection. If required status checks are ever
-# added, they must be satisfiable from both lanes — a check required from `CI`
-# alone would leave every docs-only pull request waiting forever for a status that
-# is never reported.
+# Pull requests carry no path filter: the ruleset on main requires the job below
+# by name, and a required check that a path filter skips stays pending forever.
+# Guarded by TestRequiredCheckReportsOnEveryPullRequest.
 on:
   pull_request:
-    paths:
-      - '.agents/skills/**'
-      - '.claude/skills/**'
-      - '.taskrail/**'
-      - 'planning/**'
-      - 'specs/**'
-      - 'docs/**'
-      - 'AGENTS.md'
-      - 'CHANGELOG.md'
-      - 'README.md'
   push:
     branches:
       - main

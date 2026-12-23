@@ -19,8 +19,10 @@ Guidance for coding agents working in the OrgTop repository.
 - `mise.toml` pins the developer and CI toolchain.
 - `.github/workflows/ci.yml` defines required CI validation for code changes.
 - `.github/workflows/planning.yml` is the fast lane for planning, spec, doc, and
-  skill changes; its `paths:` set must stay an exact mirror of the `paths-ignore`
-  in `ci.yml`, and `TestWorkflowPathLanesAreExactMirrors` fails when it does not.
+  skill changes; its push `paths:` set must stay an exact mirror of the
+  `paths-ignore` in `ci.yml`, and `TestWorkflowPathLanesAreExactMirrors` fails
+  when it does not. It runs on every pull request, unfiltered, because the
+  ruleset on `main` requires its `Planning + docs checks` job by name.
 - `.github/workflows/release.yml` publishes tags through every distribution
   channel; `CHANGELOG.md` is the source of release notes and a tag whose
   `## [<version>]` section is missing or empty is refused.
