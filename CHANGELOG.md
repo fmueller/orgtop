@@ -11,7 +11,7 @@ workflow refuses to publish otherwise.
 
 ## [Unreleased]
 
-## [0.2.0]
+## [0.2.0] - 2026-12-23
 
 ### Added
 
