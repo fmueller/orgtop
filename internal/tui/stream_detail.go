@@ -194,15 +194,15 @@ func leadingChunk(text string, width int) (chunk, rest string, clipped bool) {
 
 // detailContent returns the wrapped detail lines of the open detail, how many
 // graphemes the width replaced with the placeholder, and whether detail is open
-// over an event the current snapshot still holds. A detail whose event a refresh
-// removed reports closed, so no caller renders or accounts for lines the
-// snapshot no longer prepares.
-func detailContent(state State, detail streamDetail, width int) ([]string, int, bool) {
-	if !detail.open {
+// over an event Stream still lists. A detail whose event a refresh removed from
+// the snapshot or the filter reports closed, so no caller renders or accounts for
+// lines Stream no longer prepares.
+func (s stream) detailContent(state State, width int) ([]string, int, bool) {
+	if !s.detail.open {
 		return nil, 0, false
 	}
-	events := state.Scoped.StreamEvents()
-	index, found := eventIndex(events, detail.eventID)
+	events := s.events(state)
+	index, found := eventIndex(events, s.detail.eventID)
 	if !found {
 		return nil, 0, false
 	}

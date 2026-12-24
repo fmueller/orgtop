@@ -359,12 +359,12 @@ func TestFooterAdvertisesOnlyImplementedControls(t *testing.T) {
 	model, _ := apply(t, newModel(t, "acme/backend"), tea.WindowSizeMsg{Width: 120, Height: 24})
 	content := model.View().Content
 
-	for _, want := range []string{"1 overview", "2 stream", "tab switch", "up/down focus", "pgup/pgdn page", "q quit"} {
+	for _, want := range []string{"1 overview", "2 stream", "tab switch", "up/down focus", "pgup/pgdn page", "enter events", "q quit"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("footer does not advertise %q:\n%s", want, content)
 		}
 	}
-	for _, unwanted := range []string{"refresh", "inspect", "filter", "scroll", "enter"} {
+	for _, unwanted := range []string{"refresh", "inspect", "filter", "scroll"} {
 		if strings.Contains(strings.ToLower(content), unwanted) {
 			t.Errorf("footer advertises the unimplemented control %q:\n%s", unwanted, content)
 		}

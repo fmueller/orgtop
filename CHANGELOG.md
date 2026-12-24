@@ -11,6 +11,13 @@ workflow refuses to publish otherwise.
 
 ## [Unreleased]
 
+### Added
+
+- `enter` on the focused Overview row opens Stream with only that Scope's retained
+  events, and `esc` in that list returns to the Scope in Overview. `STREAM*` and a
+  line such as `12 of 180 events · P2 acme/api:src/**` show the filter. Leaving
+  Stream clears it.
+
 ### Changed
 
 - Overview marks one focused Scope row. `up`, `down`, `pgup`, and `pgdn` move that

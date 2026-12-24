@@ -25,8 +25,9 @@ type overview struct {
 	// focus is the focused Scope row, counted without the quiet-state line that
 	// can precede the rows.
 	focus int
-	// followed is the Scope focus stays on when a refresh reorders the rows. It
-	// is zero until the user moves the focus, which leaves it on the first row.
+	// followed is the Scope focus stays on when a refresh reorders the rows. Focus
+	// stays on the first row while it is zero, which lasts until the user moves the
+	// focus or opens its Scope.
 	followed domain.ScopeIdentity
 }
 
@@ -61,8 +62,20 @@ func (o overview) scrolled(keystroke string, state State, height int) overview {
 	return o.contained(state, height)
 }
 
-// reconciled returns the view after a refresh or a resize: moved focus stays on
-// its Scope, or at its row number when that Scope is no longer selected. A
+// opened returns the focused Scope and the view that follows it from now on, or
+// false when no Scope row has focus.
+func (o overview) opened(state State) (overview, domain.Scope, bool) {
+	aggregates, _ := overviewScopes(state)
+	if len(aggregates) == 0 {
+		return o, domain.Scope{}, false
+	}
+	scope := aggregates[o.focus].Scope
+	o.followed = scope.Identity()
+	return o, scope, true
+}
+
+// reconciled returns the view after a refresh or a resize: focus stays on the
+// followed Scope, or at its row number when that Scope is no longer selected. A
 // snapshot without Scope rows keeps the position for the next one that has any.
 func (o overview) reconciled(state State, height int) overview {
 	aggregates, _ := overviewScopes(state)

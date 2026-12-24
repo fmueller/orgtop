@@ -186,23 +186,34 @@ func (m Model) handleKey(message tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.cancel()
 		return m, tea.Quit
 	case "1":
-		m.mode = ModeOverview
+		m = m.switched(ModeOverview)
 	case "2":
-		m.mode = ModeStream
+		m = m.switched(ModeStream)
 	case "3":
-		m.mode = ModeRain
+		m = m.switched(ModeRain)
 	case "tab":
-		m.mode = m.mode.toggled()
+		m = m.switched(m.mode.toggled())
 	case "up", "down", "pgup", "pgdown":
 		m = m.scroll(keystroke)
 	case "enter":
-		m = m.openedDetail()
+		m = m.opened()
 	case "esc":
-		m = m.closedDetail()
+		m = m.back()
 	default:
 		m = m.handleRainKey(keystroke)
 	}
 	return m, nil
+}
+
+// switched selects the view. Leaving Stream clears its filter here and nowhere
+// else, so Stream lists every event whenever a view key opens it (v0.3.0 FR-004).
+func (m Model) switched(mode Mode) Model {
+	if mode != ModeStream && m.stream.filter.Active() {
+		width, height := m.budget()
+		m.stream = m.stream.filtered(domain.StreamFilter{}, m.state, width, contentHeight(height))
+	}
+	m.mode = mode
+	return m
 }
 
 // handleRainKey applies the controls RG-006 gives Rain alone: `p` freezes and
@@ -251,9 +262,9 @@ func (m Model) resizedRain() Model {
 }
 
 // clampedViews applies the current body budgets to the retained Overview and
-// Stream navigation state. Overview's moved focus follows its Scope. Otherwise it
-// preserves numeric position where possible and prevents a repeated resize or
-// refresh from leaving a blank trailing window.
+// Stream navigation state. Overview's focus stays on the Scope it follows.
+// Otherwise it preserves numeric position where possible and prevents a repeated
+// resize or refresh from leaving a blank trailing window.
 func (m Model) clampedViews() Model {
 	width, height := m.budget()
 	bodyHeight := contentHeight(height)
@@ -262,31 +273,46 @@ func (m Model) clampedViews() Model {
 	// clamped, so the clamp reconciles the index the detail moved to rather
 	// than the one the previous snapshot left behind.
 	m.stream = m.stream.followedDetail(m.state, width, bodyHeight)
-	_, lines, rowHeight := streamContent(m.state, width, bodyHeight)
+	_, lines, rowHeight := m.stream.content(m.state, width, bodyHeight)
 	m.stream = m.stream.contained(len(lines), rowHeight)
 	return m
 }
 
-// openedDetail opens RG-012's bounded event detail over Stream's focused event.
-// Another view has no focused event, so `enter` there opens nothing.
-func (m Model) openedDetail() Model {
-	if m.mode != ModeStream {
-		return m
+// opened applies `enter` to the focused row. In Overview it opens Stream with
+// only the focused Scope's events, newest first and without a detail left open
+// there. In Stream it opens RG-012's bounded event detail. Rain has no focused
+// row, so `enter` there opens nothing.
+func (m Model) opened() Model {
+	switch m.mode {
+	case ModeOverview:
+		followed, scope, focused := m.overview.opened(m.state)
+		if !focused {
+			return m
+		}
+		m.overview = followed
+		m.stream = stream{filter: domain.StreamFilter{Scope: scope}}
+		m.mode = ModeStream
+	case ModeStream:
+		m.stream = m.stream.openedDetail(m.state)
 	}
-	m.stream = m.stream.openedDetail(m.state)
 	return m
 }
 
-// closedDetail returns Stream from an open detail to its unchanged focused
-// event and viewport. Only Stream shows a detail, so `esc` reaches it only from
-// Stream: a keystroke never acts on a view the operator is not looking at, the
-// same rule Rain's own controls follow. Switching away and back therefore
-// returns to the detail the operator left.
-func (m Model) closedDetail() Model {
-	if m.mode != ModeStream {
+// back undoes one step in Stream: it closes an open detail, which returns to the
+// unchanged focused event and viewport, and otherwise leaves an active filter for
+// Overview. Only Stream has such steps, so `esc` does nothing in another view: a
+// keystroke never acts on a view the operator is not looking at, the same rule
+// Rain's own controls follow. Switching away and back therefore returns to the
+// detail the operator left.
+func (m Model) back() Model {
+	switch {
+	case m.mode != ModeStream:
 		return m
+	case m.stream.detail.open:
+		m.stream = m.stream.closedDetail()
+	case m.stream.filter.Active():
+		m = m.switched(ModeOverview)
 	}
-	m.stream = m.stream.closedDetail()
 	return m
 }
 
@@ -356,13 +382,13 @@ func (m Model) overflow(width, height int) overflowRange {
 	case ModeStream:
 		// Open detail scrolls its own wrapped lines, so the header accounts for
 		// the lines it hides rather than for the events behind it.
-		if lines, clipped, open := detailContent(m.state, m.stream.detail, width); open {
+		if lines, clipped, open := m.stream.detailContent(m.state, width); open {
 			detail := visibleRange(detailRange, m.stream.detail.offset, len(lines), height)
 			detail.clippedGraphemes = clipped
 			return m.withSourceCoverage(detail)
 		}
-		_, lines, rowHeight := streamContent(m.state, width, height)
-		if streamStateLine(m.state.Freshness, len(m.state.Scoped.StreamEvents())) != "" {
+		_, lines, rowHeight := m.stream.content(m.state, width, height)
+		if m.stream.stateLine(m.state.Freshness, len(m.stream.events(m.state))) != "" {
 			return m.withSourceCoverage(overflowRange{})
 		}
 		return m.withSourceCoverage(visibleRange("events", m.stream.offset, len(lines), rowHeight))
@@ -385,12 +411,14 @@ func (m Model) overflow(width, height int) overflowRange {
 	}
 }
 
-// withSourceCoverage attaches the prepared global source accounting to the
-// active view's own range. The range and source cut remain separate forms, so
-// viewport hiding, Rain page omission, and source truncation cannot be merged.
+// withSourceCoverage attaches the prepared global source accounting and Stream's
+// filter state to the active view's own range. The range and source cut remain
+// separate forms, so viewport hiding, Rain page omission, and source truncation
+// cannot be merged.
 func (m Model) withSourceCoverage(r overflowRange) overflowRange {
 	r.sourceRetained = m.state.Scoped.RetainedEvents()
 	r.sourceTotal = m.state.Scoped.TotalEvents()
+	r.filtered = m.stream.filter.Active()
 	return r
 }
 
@@ -433,11 +461,11 @@ func visibleRange(kind string, offset, total, height int) overflowRange {
 // quit hint; every other view and size renders the shared footer unchanged.
 func (m Model) footer(width, bodyHeight int) string {
 	if m.mode != ModeRain {
-		return renderFooter(m.mode, m.stream.detail.open, width)
+		return renderFooter(m.mode, m.stream, width)
 	}
 	accounting, owed := m.interesting.footerAccounting(m.rain.stripBudget(m.charset, width, bodyHeight))
 	if !owed {
-		return renderFooter(m.mode, false, width)
+		return renderFooter(m.mode, m.stream, width)
 	}
 	return renderStripFooter(accounting, width)
 }

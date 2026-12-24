@@ -431,7 +431,7 @@ func TestStreamPreservesFocusedIndexAcrossRepeatedResize(t *testing.T) {
 	if resized.stream.focus != model.stream.focus {
 		t.Errorf("repeated resize moved focus from %d to %d", model.stream.focus, resized.stream.focus)
 	}
-	_, _, rowHeight := streamContent(resized.state, resized.width, smallerHeight-chromeLines)
+	_, _, rowHeight := resized.stream.content(resized.state, resized.width, smallerHeight-chromeLines)
 	if got, want := resized.stream.offset, resized.stream.focus-rowHeight+1; got != want {
 		t.Errorf("viewport offset after resize is %d, want minimally revealed offset %d", got, want)
 	}
@@ -1210,14 +1210,14 @@ func TestStreamLeavesContentThatFitsUnmarked(t *testing.T) {
 }
 
 // TestStreamReservesTheDeclaredChromeLines ties streamChrome to the chrome
-// streamContent actually builds. Production derives its row budget from the
+// stream.content actually builds. Production derives its row budget from the
 // lines it assembles rather than from the constant, and the scrolling tests
 // derive theirs from the constant, so a chrome line added or removed on one side
 // without the other would leave those budgets silently stale.
 func TestStreamReservesTheDeclaredChromeLines(t *testing.T) {
 	state := streamModel(t, detailedEvents(t)).state
 
-	chrome, lines, rowHeight := streamContent(state, wideWidth, wideHeight)
+	chrome, lines, rowHeight := stream{}.content(state, wideWidth, wideHeight)
 
 	if len(chrome) != streamChrome {
 		t.Errorf("stream reserved %d chrome lines, want the declared %d: %q", len(chrome), streamChrome, chrome)

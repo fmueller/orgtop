@@ -45,7 +45,12 @@ type overflowRange struct {
 	// with the placeholder. It is disjoint from every other counter here: it
 	// accounts for horizontal substitution, never for a hidden row.
 	clippedGraphemes int
+	// filtered reports that a filter narrows the rows, which the view label marks.
+	filtered bool
 }
+
+// filterMark follows the label of a view whose rows a filter narrows.
+const filterMark = "*"
 
 // forms returns RG-012's range ladder from full to minimum. The minimum counts
 // everything outside the visible range, both above and below it. Rain adds its
@@ -154,7 +159,11 @@ func renderHeader(state State, mode Mode, width int, overflow ...overflowRange) 
 // headerCandidates returns the header layouts from richest to sparsest.
 func headerCandidates(state State, mode Mode, overflow ...overflowRange) [][]field {
 	title := []field{{text: appName, style: titleStyle}}
-	core := []field{{text: mode.Label(), style: viewStyle}, {text: transportLabel, style: transportStyle}}
+	label := mode.Label()
+	if len(overflow) > 0 && overflow[0].filtered {
+		label += filterMark
+	}
+	core := []field{{text: label, style: viewStyle}, {text: transportLabel, style: transportStyle}}
 	if marker := state.Freshness.Marker(); marker != "" {
 		core = append(core, field{text: marker, style: markerStyle(state.Freshness)})
 	}
@@ -328,8 +337,8 @@ func selectionMinimum(omitted int, more bool) string {
 // renderFooter renders the widest control hint that fits the width. The quit
 // hint is retained at every size, and the active view decides which controls
 // are advertised, because Rain's own keys act in Rain alone.
-func renderFooter(mode Mode, detail bool, width int) string {
-	candidates := footerCandidates(mode, detail)
+func renderFooter(mode Mode, stream stream, width int) string {
+	candidates := footerCandidates(mode, stream)
 	for _, candidate := range candidates {
 		if fits(lipgloss.Width(candidate), width) {
 			return footerStyle.Render(candidate)
@@ -340,13 +349,16 @@ func renderFooter(mode Mode, detail bool, width int) string {
 
 // footerCandidates advertises only the controls the active view implements.
 // Stream's open detail is its own control surface: it scrolls its wrapped lines
-// and returns with `esc`, and it opens nothing further.
-func footerCandidates(mode Mode, detail bool) []string {
+// and returns with `esc`, and it opens nothing further. A filtered list also
+// returns with `esc`.
+func footerCandidates(mode Mode, stream stream) []string {
 	switch {
 	case mode == ModeRain:
 		return rainFooterCandidates
-	case mode == ModeStream && detail:
+	case mode == ModeStream && stream.detail.open:
 		return detailFooterCandidates
+	case mode == ModeStream && stream.filter.Active():
+		return filteredFooterCandidates
 	case mode == ModeStream:
 		return streamFooterCandidates
 	}
@@ -361,11 +373,16 @@ var (
 )
 
 // overviewFooterCandidates advertises Overview's own controls: arrows move its
-// focused Scope row and page keys move that focus by a page.
-var overviewFooterCandidates = footerLadder(
-	[]string{"up/down focus", "pgup/pgdn page"},
-	[]string{"up/down focus"},
-)
+// focused Scope row, page keys move that focus by a page, and `enter` opens the
+// Scope's events. That action outlasts every other optional hint.
+var overviewFooterCandidates = []string{
+	hintLine(fullNavigation, []string{"up/down focus", "pgup/pgdn page", "enter events"}),
+	hintLine(compactNavigation, []string{"up/down focus", "pgup/pgdn page", "enter events"}),
+	hintLine(compactNavigation, []string{"up/down focus", "enter events"}),
+	hintLine(compactNavigation, []string{"enter events"}),
+	hintLine(nil, []string{"enter events"}),
+	quitHint,
+}
 
 // streamFooterCandidates advertises Stream's own controls: arrows move its
 // focused event, page keys move that focus by a page, and `enter` opens bounded
@@ -375,6 +392,16 @@ var streamFooterCandidates = contextualFooterLadder(
 	[]string{"up/down focus", "pgup/pgdn page", "enter detail"},
 	[]string{"up/down focus", "enter detail"},
 )
+
+// filteredFooterCandidates adds the `esc` that leaves a filtered Stream. The
+// passive hints give way before it (v0.3.0 FR-006).
+var filteredFooterCandidates = []string{
+	hintLine(fullNavigation, []string{"up/down focus", "pgup/pgdn page", "enter detail", "esc back"}),
+	hintLine(compactNavigation, []string{"up/down focus", "pgup/pgdn page", "enter detail", "esc back"}),
+	hintLine(compactNavigation, []string{"enter detail", "esc back"}),
+	hintLine(nil, []string{"enter detail"}),
+	quitHint,
+}
 
 // detailFooterCandidates advertises the open detail's own controls: it scrolls
 // its wrapped lines and `esc` returns to the focused event it was opened from.
