@@ -239,16 +239,20 @@ func (s stream) coverage(state State, count, width int) string {
 	return strings.Join(append(line, rest...), separator)
 }
 
+// droppedLabelWidth is the fewest cells a label without a token shortens to. It is
+// the narrowest column Rain gives a Scope when a page holds several.
+const droppedLabelWidth = 12
+
 // filterScopeLabel names the filter's Scope inside a budget of cells. The label
 // shrinks no further than its token. A Scope the current selection dropped has no
-// token, so it keeps its whole label and the line is cut like any other.
+// token, so its label keeps droppedLabelWidth cells and the line still names it.
 func filterScopeLabel(scope domain.Scope, tokens map[domain.ScopeIdentity]string, budget int) string {
-	token, selected := tokens[scope.Identity()]
-	switch {
-	case !selected:
-		budget = unbounded
-	case budget >= 0:
-		budget = max(budget, lipgloss.Width(token))
+	if budget >= 0 {
+		minimum := droppedLabelWidth
+		if token, selected := tokens[scope.Identity()]; selected {
+			minimum = lipgloss.Width(token)
+		}
+		budget = max(budget, minimum)
 	}
 	return shortenScopeLabel(scope, tokens, budget)
 }

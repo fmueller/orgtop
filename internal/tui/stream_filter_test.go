@@ -397,7 +397,7 @@ func TestRefreshUnderAFilter(t *testing.T) {
 	}
 	narrow := model
 	narrow.state.Scoped = domain.NewRetainedSnapshot(testScope(t, "acme/web"), retained[:1], true, domain.SnapshotCoverage{Total: 12, Retained: 1})
-	if got, want := bodyLines(t, renderAt(t, narrow, narrowWidth, narrowHeight))[0], "0 of 1 event · acme/api:src/** · newest…"; got != want {
+	if got, want := bodyLines(t, renderAt(t, narrow, narrowWidth, narrowHeight))[0], "0 of 1 event · acme/a…rc/** · newest 1 …"; got != want {
 		t.Errorf("narrow coverage is %q, want the Scope still named as in %q", got, want)
 	}
 	model = scrolled(t, model, "esc")

@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-24T17:27:19Z"
+updated_at: "2026-12-24T19:00:04Z"
 active_spec_version: v0.3.0
 active_spec_path: specs/v0.3.0.md
 current_task: ""
@@ -8,7 +8,7 @@ current_task_title: ""
 status_summary: idle
 blockers: []
 next_action: Select the next eligible task
-last_verification_result: pass for T-138-audit-v0-3-0-release-readiness at 2026-12-24T17:27:19Z
+last_verification_result: pass for T-139-shorten-a-dropped-scope-label at 2026-12-24T19:00:04Z
 relevant_artifacts: []
 continuation_notes:
     - This repository is using manual Taskrail-style workflow scaffolding until the product replaces more of the bootstrap steps.
@@ -34,7 +34,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-138-audit-v0-3-0-release-readiness at 2026-12-24T17:27:19Z
+- pass for T-139-shorten-a-dropped-scope-label at 2026-12-24T19:00:04Z
 
 ## Next Action
 
@@ -52,6 +52,6 @@ continuation_notes:
 
 - todo: 0
 - in_progress: 0
-- completed: 138
+- completed: 139
 - blocked: 0
 - cancelled: 0

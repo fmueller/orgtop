@@ -215,6 +215,34 @@ func TestCombinedCoverageShortensItsScopeFirst(t *testing.T) {
 	}
 }
 
+// TestDroppedScopeCoverageShortensItsLabelFirst guards FR-006 and A-009: a Scope
+// that left the selection has no token, so its label shortens to a minimum that
+// still names it, and only then are the other conditions cut.
+func TestDroppedScopeCoverageShortensItsLabelFirst(t *testing.T) {
+	const long = "acme/platform-services-monorepo-with-a-long-name"
+	review := scopedEvidence(t, "review", long, time.Minute, domain.EvidenceOutcome{})
+	review.Event.Actor, review.Event.Category = "alice", domain.CategoryReview
+	review.Event.EntityKind, review.Event.EntityRef = domain.EntityPullRequest, "#42"
+	model := scopedModel(t, testScope(t, long, "acme/web"), []domain.EventEvidence{review})
+	model, _ = apply(t, model, tea.WindowSizeMsg{Width: wideWidth, Height: wideHeight})
+	model = pressed(t, model, "enter c c c a p")
+	model = refreshedWith(t, model, testScope(t, "acme/web"), evidenceFor(t, "web", "acme/web", 1, domain.EvidenceOutcome{}))
+
+	for width, want := range map[int]string{
+		138: "0 of 1 event · " + long + " · review · by alice · " + long + " #42",
+		137: "0 of 1 event · acme/platform-services-…norepo-with-a-long-name · review · by alice · " + long + " #42",
+		102: "0 of 1 event · acme/p…-name · review · by alice · " + long + " #42",
+		101: "0 of 1 event · acme/p…-name · review · by alice · " + long + " #…",
+		70:  "0 of 1 event · acme/p…-name · review · by alice · acme/platform-servi…",
+	} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			if got := bodyLines(t, renderAt(t, model, width, wideHeight))[0]; got != want {
+				t.Errorf("coverage is %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // TestCoverageEscapesTheActor guards FR-006: a control character in an actor
 // reaches the terminal only as its visible escape.
 func TestCoverageEscapesTheActor(t *testing.T) {
