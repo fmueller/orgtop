@@ -60,7 +60,8 @@ var deferredClaimsBySpec = map[string][]string{
 		"live activity", "realtime", "real time", "real-time", "webhook",
 	},
 	"v0.3.0": {
-		"search", "clustering", "inspect", "baseline", "trend",
+		"search", "clustering", "inspect",
+		"baseline", "baselines", "trend", "trends",
 		"live activity", "realtime", "real time", "real-time", "webhook",
 	},
 }
@@ -70,7 +71,7 @@ var deferredClaimsBySpec = map[string][]string{
 // shell to the operator who reads it.
 var documentedControls = []string{
 	"`1`", "`2`", "`3`", "`tab`", "`up`", "`down`", "`pgup`", "`pgdown`",
-	"`enter`", "`esc`",
+	"`enter`", "`esc`", "`c`", "`a`",
 	"`-`", "`+`", "`p`", "`[`", "`]`", "`q`", "`ctrl+c`",
 }
 
@@ -88,6 +89,21 @@ const organizationSelectionSectionID = "organization-selection"
 // streamControlsSectionID marks the section that documents Stream focus and its
 // local detail controls.
 const streamControlsSectionID = "stream-controls"
+
+// documentedInvestigationControls are the keys that open, narrow, and leave a
+// Stream filter, each with what its Controls row states, in order. A key alone
+// proves little: `p` also pauses Rain, and `enter` and `esc` also serve event
+// detail. The `esc` claims are the order in which it undoes steps.
+var documentedInvestigationControls = []struct {
+	key    string
+	claims []string
+}{
+	{"`enter`", []string{"Overview: open", "Stream: open"}},
+	{"`esc`", []string{"event detail", "category, actor, and pull request", "Overview"}},
+	{"`c`", []string{"Stream:", "category"}},
+	{"`a`", []string{"Stream:", "actor"}},
+	{"`p`", []string{"Stream:", "pull request", "Rain:", "pause"}},
+}
 
 // mixedOrganizationSelectionExamplePattern identifies a runnable example that
 // combines an organization selector with an exact repository and path selector
@@ -547,7 +563,8 @@ func organizationSelectionProblems(readme string) []string {
 
 // streamDetailControlProblems guards the T-108/T-111 interaction contract:
 // focus is visible, Enter opens local detail, and Escape returns to the same
-// focused event and viewport.
+// focused event and viewport. It also guards the keys v0.3.0 FR-009 adds, each in
+// its own row of the controls table.
 func streamDetailControlProblems(readme string) []string {
 	section, ok := documentSection(readme, streamControlsSectionID)
 	if !ok {
@@ -568,7 +585,24 @@ func streamDetailControlProblems(readme string) []string {
 			problems = append(problems, "the Stream controls section does not state "+claim)
 		}
 	}
+	for _, control := range documentedInvestigationControls {
+		problems = append(problems, orderedClaimProblems(controlRow(section, control.key), control.claims,
+			func(claim string) string { return "the " + control.key + " control does not state " + claim },
+			func(claim string) string { return "the " + control.key + " control states " + claim + " out of order" },
+		)...)
+	}
 	return problems
+}
+
+// controlRow returns the row of the controls table that documents key, or the
+// empty string when there is none.
+func controlRow(section, key string) string {
+	for _, line := range strings.Split(section, "\n") {
+		if strings.HasPrefix(line, "| "+key+" |") {
+			return line
+		}
+	}
+	return ""
 }
 
 // contributorClaimProblems guards the contributor-facing claims. They are

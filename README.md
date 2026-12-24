@@ -13,10 +13,12 @@ window.
 
 - Watch single repositories, a whole organization, or only some paths of a
   monorepo.
+- Go from a count to the events behind it, then narrow them by category, actor,
+  or pull request.
 - Use the GitHub credential you already have. OrgTop never stores it.
 - Look without risk. OrgTop only reads from GitHub and sends no telemetry.
 
-This README documents v0.2.0. For v0.1.0, see the
+This README documents v0.3.0. For v0.1.0, see the
 [versioned README](https://github.com/fmueller/orgtop/blob/v0.1.0/README.md).
 
 ## Installation
@@ -83,12 +85,21 @@ shell passes them through unchanged.
 OrgTop has three primary views. Each works on the same selection of Scopes: a
 Scope is a whole repository or some paths within one.
 
-**Overview** (`1`) shows how much happened in each Scope.
+**Overview** (`1`) shows how much happened in each Scope. Move to a Scope with
+`up` and `down`, then press `enter` to read the events behind its counts.
 
-![Overview view with activity, pull-request event, and push counts per Scope](docs/images/overview.png)
+![Overview view with a focus marker on the first Scope and activity, pull-request event, and push counts per Scope](docs/images/overview.png)
 
 **Stream** (`2`) lists single events, newest first. Press `enter`
-for local event detail and `esc` to go back.
+for local event detail and `esc` to go back. The detail of a push, pull request,
+review, or comment shows its GitHub link.
+
+To shorten the list, move to an event and press `a` to keep only its actor's
+events or `p` to keep only its pull request. `c` steps through the categories.
+The header then says `STREAM*`, and the line below it names what you see. Press
+`esc` to undo.
+
+![Stream view filtered to one pull request in acme/platform, showing 3 of 24 events](docs/images/stream-filtered.png)
 
 **Rain** (`3`) is an ambient display to leave open: each event falls through the
 column of its Scope and fades as it ages. Below it, `Interesting Now` lists a
@@ -103,19 +114,24 @@ sample of the last 15 minutes.
 |---|---|
 | `1` / `2` / `3` | Open Overview, Stream, or Rain |
 | `tab` | Go to the next view |
-| `up` / `down` | Overview: scroll one row. Stream: move the focus one event. Event detail: scroll one line |
+| `up` / `down` | Overview: move the focus one Scope. Stream: move the focus one event. Event detail: scroll one line |
 | `pgup` / `pgdown` | The same, one page at a time |
-| `enter` | Stream: open detail for the focused event |
-| `esc` | Event detail: go back to the list |
+| `enter` | Overview: open the focused Scope's events in Stream. Stream: open detail for the focused event |
+| `esc` | Stream: undo one step. Close event detail, then clear category, actor, and pull request together, then return to Overview if you opened a Scope there |
+| `c` | Stream: step the category through push, pull request, review, comment, other, and all |
+| `a` | Stream: keep only the focused event's actor. Press again to clear |
+| `p` | Stream: keep only the focused event's pull request. Press again to clear. Rain: pause or resume the motion while OrgTop keeps refreshing |
 | `-` / `+` | Rain: choose a shorter or longer time window |
-| `p` | Rain: pause or resume the motion. OrgTop keeps refreshing |
 | `[` / `]` | Rain: show the previous or next page of Scope columns |
 | `q` / `ctrl+c` | Quit |
 
-Stream marks the focused event with a visible focus marker. In the footer,
-`enter detail` opens its event detail, and `esc back`
+A visible focus marker shows the focused Scope in Overview and the focused event
+in Stream. It is `▸`, or `>` in a terminal without UTF-8. In the footer,
+`enter detail` opens event detail, and from there `esc back`
 returns to that event and its viewport. A narrow footer keeps the active action
-beside `q quit` and drops other hints first.
+beside `q quit` and drops other hints first; the keys still work without their
+hints. For the filter that `enter`, `c`, `a`, and `p` set, see
+[Stream filter](#stream-filter).
 
 ## What to expect
 
@@ -123,7 +139,8 @@ beside `q quit` and drops other hints first.
   `POLLING`. See [Polling, not live](#polling-not-live).
 - **It shows recent activity, not history.** Each refresh reads the newest 100
   events per repository and keeps the newest 500 overall. In a busy repository
-  that may cover only a few hours.
+  that may cover only a few hours. Filtering Stream narrows these events and
+  never fetches older ones.
 - **It has a limit.** One launch covers up to 20 repositories. A larger
   organization is cut to fit, and the header says so.
 
@@ -136,6 +153,7 @@ beside `q quit` and drops other hints first.
 | `STALE` | The last refresh failed, and you see the one before | Wait for the next refresh, or check the cause beside it |
 | `SELECTION STALE` | OrgTop could not update the organization's repository list | Nothing; it keeps the last list and tries again |
 | `RATE LIMITED` | GitHub's request limit is reached | Wait until the time shown, or select fewer repositories |
+| `STREAM*`, with fewer events than you expect or `No matching events` | Stream is filtered; the line below the header names the filter | Press `esc` until the `*` is gone, even if a narrow footer does not show `esc back` |
 | `PATH ?` or `U unknown` | OrgTop could not tell yet whether some events touch your paths | Often clears on a later refresh; see [GitHub requests](#github-requests-and-rate-limits) |
 | `CACHE DEGRADED` | The local cache is unusable, so OrgTop asks GitHub instead | If it stays, update OrgTop or run `orgtop --reset-cache` |
 | `TRUNCATED` | There were more than 500 recent events | Select fewer repositories to see further back |
@@ -284,11 +302,47 @@ An event no selected Scope confirmed and no path Scope left undecided keeps no
 row. A narrow terminal shortens the Scope column to the counts it cannot spell
 in full, so no membership disappears without being counted.
 
-Above the headings Stream states how much activity it is showing: the number of
-retained events it lists, the newest-100-per-repository fetch and newest-500
-global retention bounds, and, when the global bound discarded older activity,
-that the list stops at that limit. Content too wide for the terminal
-ends in `…`, marking that row as shortened rather than complete.
+Above the headings an unfiltered Stream says how many retained events it is
+showing. When OrgTop discarded older events to keep the newest 500 overall, it
+says that too. It does not tell you when a repository had more than the newest
+100 events a refresh reads. Content too wide for the terminal ends in `…`,
+marking that row as shortened rather than complete.
+
+### Stream filter
+
+A filter combines up to four conditions: one Scope, one category, one actor, and
+one pull request. Stream lists the events that match all of them. While a filter
+is active, the header says `STREAM*` and the line above the headings names it:
+
+```text
+12 of 180 events · P2 acme/api:src/** · review · by alice · acme/api #42
+```
+
+Here 12 events match, and Stream lists 180 without the filter.
+
+- **Scope** comes from `enter` in Overview. The list holds the Scope's
+  `activity` and its `unknown` events, so its length is the sum of both counts.
+- **Category** comes from `c`.
+- **Actor** comes from `a` and ignores letter case.
+- **Pull request** comes from `p` and matches both the repository and the number.
+  `p` does nothing on an event without a pull request, such as a push.
+
+`c`, `a`, and `p` work in the list, not in event detail. The filter stays while
+OrgTop refreshes, and `1`, `3`, or `tab` clears it by leaving Stream.
+
+A filter only narrows the retained snapshot. It never fetches older events, so
+`No matching events in retained snapshot` does not mean that nothing happened on
+GitHub.
+
+### Event links
+
+Event detail shows a `Link` for a pull-request event, a review, a push, and a
+comment on a pull request or issue. It leads to the pull request, issue, or pushed
+commit, not to the single review or comment. Other events have no link, and
+neither does one without a usable number or commit.
+
+The link is plain text; OrgTop does not open a browser. On a narrow terminal a
+long link wraps onto the next line, so copy all of it or widen the window.
 
 <!-- docs:rain-windows -->
 ### Rain windows

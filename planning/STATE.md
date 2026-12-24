@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-24T16:42:01Z"
+updated_at: "2026-12-24T16:58:41Z"
 active_spec_version: v0.3.0
 active_spec_path: specs/v0.3.0.md
 current_task: ""
@@ -8,7 +8,7 @@ current_task_title: ""
 status_summary: idle
 blockers: []
 next_action: Select the next eligible task
-last_verification_result: pass for T-136-show-the-github-link-in-event-detail at 2026-12-24T16:42:01Z
+last_verification_result: pass for T-137-document-investigation-in-the-top-level-readme at 2026-12-24T16:58:41Z
 relevant_artifacts: []
 continuation_notes:
     - This repository is using manual Taskrail-style workflow scaffolding until the product replaces more of the bootstrap steps.
@@ -34,7 +34,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-136-show-the-github-link-in-event-detail at 2026-12-24T16:42:01Z
+- pass for T-137-document-investigation-in-the-top-level-readme at 2026-12-24T16:58:41Z
 
 ## Next Action
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 2
+- todo: 1
 - in_progress: 0
-- completed: 136
+- completed: 137
 - blocked: 0
 - cancelled: 0
