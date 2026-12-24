@@ -1,12 +1,12 @@
 ---
 id: T-138-audit-v0-3-0-release-readiness
 title: Audit v0.3.0 release readiness
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.3.0.md#investigation-documentation-and-readiness
 dependencies:
     - T-137-document-investigation-in-the-top-level-readme
-updated_at: "2026-12-23T19:31:47Z"
+updated_at: "2026-12-24T17:27:19Z"
 ---
 
 # T-138-audit-v0-3-0-release-readiness Audit v0.3.0 release readiness
@@ -38,6 +38,9 @@ reports findings. It does not tag, publish, or change behavior.
   down, narrow, open detail, return, and leave through Rain.
 - Record `task check`, `task build:cross`, `task run:smoke`, `task release:check`, and
   `task test:mutate BASE=<v0.3.0 base>`.
+- Evidence: `docs/testing/v0.3.0-readiness.md`, audited at `cf531a7`. No behavior
+  defect. Two findings, both closed: a missing changelog entry, fixed here, and a gap
+  in the marker tests, covered by a recorded run.
 
 ## Implementation Notes
 
@@ -48,3 +51,5 @@ reports findings. It does not tag, publish, or change behavior.
   or skipped.
 - Required reading: `AGENTS.md`, the spec sections named here, and the files named
   here. Read `specs/v0.2.0.md` only at the sections a test or comment cites.
+- 2026-12-24T17:27:19Z: verification pass
+- 2026-12-24T17:27:19Z: v0.3.0 readiness recorded in docs/testing/v0.3.0-readiness.md; no open finding

@@ -34,6 +34,9 @@ workflow refuses to publish otherwise.
 - `up`, `down`, `pgup`, and `pgdn` no longer scroll Overview while Rain is open.
 - At 40 columns Overview no longer cuts a Scope token such as `P10` to `P1`. It
   cuts the counts with `…` instead.
+- When no Scope has activity, the Overview header no longer shows a range such as
+  `scopes 1-3 of 3` while every Scope row is visible. With room for one row,
+  Overview shows the focused Scope, not `No recent activity in retained snapshot`.
 
 ## [0.2.0] - 2026-12-23
 
