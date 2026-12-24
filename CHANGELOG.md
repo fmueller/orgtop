@@ -17,6 +17,9 @@ workflow refuses to publish otherwise.
   events, and `esc` in that list returns to the Scope in Overview. `STREAM*` and a
   line such as `12 of 180 events · P2 acme/api:src/**` show the filter. Leaving
   Stream clears it.
+- `c`, `a`, and `p` narrow Stream by category, by the focused event's actor, and by
+  its pull request. The conditions combine with each other and with an opened Scope,
+  and the line above the events names each one. `esc` clears all three together.
 
 ### Changed
 

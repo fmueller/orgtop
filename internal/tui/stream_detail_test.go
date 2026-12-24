@@ -396,7 +396,7 @@ func TestStreamAdvertisesItsDetailControls(t *testing.T) {
 	}
 	model := scopedStreamModel(t, scopes, retained)
 
-	list := footerOf(t, renderAt(t, model, wideWidth, wideHeight))
+	list := footerOf(t, renderAt(t, model, 120, wideHeight))
 	if !strings.Contains(list, "enter") {
 		t.Errorf("the Stream footer %q advertises no detail control", list)
 	}

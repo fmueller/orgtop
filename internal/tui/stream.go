@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -74,6 +75,52 @@ func (s stream) filtered(filter domain.StreamFilter, state State, width, height 
 	}
 	_, lines, rowHeight := s.content(state, width, height)
 	return s.contained(len(lines), rowHeight)
+}
+
+// narrowed applies one condition key. `c` steps the category, and `a` and `p` take
+// the actor or pull request of the focused event, or clear that condition when it
+// is active. The keys act only on the list, so they do nothing over an open detail
+// and in the loading and error states (v0.3.0 FR-005).
+func (s stream) narrowed(keystroke string, state State, width, height int) stream {
+	if s.detail.open || state.Freshness == FreshnessLoading || state.Freshness == FreshnessError {
+		return s
+	}
+	var focused domain.Event
+	if events := s.events(state); s.focus < len(events) {
+		focused = events[s.focus].Event
+	}
+	filter := s.filter
+	switch keystroke {
+	case "c":
+		filter.Category = nextCategory(filter.Category)
+	case "a":
+		filter.Actor = toggledCondition(filter.Actor, focused.Actor)
+	case "p":
+		filter.PullRequest = toggledCondition(filter.PullRequest, focused.PullRequest())
+	default:
+		return s
+	}
+	return s.filtered(filter, state, width, height)
+}
+
+// toggledCondition clears an active condition and otherwise takes the focused
+// event's value, whose zero value leaves the condition inactive.
+func toggledCondition[C comparable](active, focused C) C {
+	var none C
+	if active != none {
+		return none
+	}
+	return focused
+}
+
+// nextCategory returns the category after the given one in the published order.
+// No category comes before the first and after the last.
+func nextCategory(category domain.Category) domain.Category {
+	next := slices.Index(categoryOrder, category) + 1
+	if next == len(categoryOrder) {
+		return ""
+	}
+	return categoryOrder[next]
 }
 
 // render returns the Stream body for the shared content area: the sticky chrome
@@ -170,36 +217,56 @@ func (s stream) contentFor(state State, width, height, focus int, set charset) (
 
 // coverage returns the disclosure above the count listed events. Under a filter
 // it names every condition and the count unfiltered Stream lists. A line too
-// wide for the view shortens the conditions first (v0.3.0 FR-006).
+// wide for the view shortens the Scope label first (v0.3.0 FR-006).
 func (s stream) coverage(state State, count, width int) string {
 	retained, total := state.Scoped.RetainedEvents(), state.Scoped.TotalEvents()
 	if !s.filter.Active() {
 		return streamCoverage(count, retained, total, state.Scoped.Truncated())
 	}
-	shown := fmt.Sprintf("%d of %s", count, eventCount.of(len(state.Scoped.StreamEvents()))) + separator
-	source := ""
+	line := []string{fmt.Sprintf("%d of %s", count, eventCount.of(len(state.Scoped.StreamEvents())))}
+	rest := narrowingTexts(s.filter)
 	if total > retained {
-		source = separator + newestOf(retained, total)
+		rest = append(rest, newestOf(retained, total))
 	}
-	budget := unbounded
-	if width >= 0 {
-		budget = max(width-lipgloss.Width(shown)-lipgloss.Width(source), 0)
+	if s.filter.HasScope() {
+		budget := unbounded
+		if width >= 0 {
+			others := strings.Join(slices.Concat(line, []string{""}, rest), separator)
+			budget = max(width-lipgloss.Width(others), 0)
+		}
+		line = append(line, filterScopeLabel(s.filter.Scope, state.Scopes.Tokens(), budget))
 	}
-	return shown + filterText(s.filter, state.Scopes.Tokens(), budget) + source
+	return strings.Join(append(line, rest...), separator)
 }
 
-// filterText names the filter's conditions inside a budget of cells. The Scope
-// label shrinks no further than its token. A Scope the current selection dropped
-// has no token, so it keeps its whole label and the line is cut like any other.
-func filterText(filter domain.StreamFilter, tokens map[domain.ScopeIdentity]string, budget int) string {
-	token, selected := tokens[filter.Scope.Identity()]
+// filterScopeLabel names the filter's Scope inside a budget of cells. The label
+// shrinks no further than its token. A Scope the current selection dropped has no
+// token, so it keeps its whole label and the line is cut like any other.
+func filterScopeLabel(scope domain.Scope, tokens map[domain.ScopeIdentity]string, budget int) string {
+	token, selected := tokens[scope.Identity()]
 	switch {
 	case !selected:
 		budget = unbounded
 	case budget >= 0:
 		budget = max(budget, lipgloss.Width(token))
 	}
-	return shortenScopeLabel(filter.Scope, tokens, budget)
+	return shortenScopeLabel(scope, tokens, budget)
+}
+
+// narrowingTexts names the filter's conditions besides its Scope, in the order
+// the coverage line lists them. Source text is escaped before it is measured.
+func narrowingTexts(filter domain.StreamFilter) []string {
+	var texts []string
+	if filter.Category != "" {
+		texts = append(texts, categoryText(filter.Category, registerRich))
+	}
+	if filter.Actor != "" {
+		texts = append(texts, "by "+escapeControls(filter.Actor))
+	}
+	if (filter.PullRequest != domain.PullRequest{}) {
+		texts = append(texts, escapeControls(filter.PullRequest.Repository.String()+" "+filter.PullRequest.Ref))
+	}
+	return texts
 }
 
 // newestOf states how many of the source's events the snapshot retained.

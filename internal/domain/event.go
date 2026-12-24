@@ -56,6 +56,28 @@ type Event struct {
 	Evidence EvidenceDescriptor
 }
 
+// PullRequest identifies one pull request. Its number alone does not, because
+// every repository counts its own.
+type PullRequest struct {
+	Repository Repository
+	// Ref is the reference an event carries as its EntityRef.
+	Ref string
+}
+
+// equal reports whether both name the same pull request.
+func (p PullRequest) equal(other PullRequest) bool {
+	return p.Ref == other.Ref && p.Repository.Key() == other.Repository.Key()
+}
+
+// PullRequest returns the pull request the event refers to, or the zero one when
+// it refers to none or the source gave no reference.
+func (e Event) PullRequest() PullRequest {
+	if e.EntityKind != EntityPullRequest || e.EntityRef == "" {
+		return PullRequest{}
+	}
+	return PullRequest{Repository: e.Repository, Ref: e.EntityRef}
+}
+
 // Deduplicate returns the events with repeated source event IDs removed, keeping
 // the first occurrence of each ID and the input order. The input is not modified.
 func Deduplicate(events []Event) []Event {

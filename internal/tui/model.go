@@ -200,7 +200,7 @@ func (m Model) handleKey(message tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		m = m.back()
 	default:
-		m = m.handleRainKey(keystroke)
+		m = m.handleRainKey(keystroke).handleStreamKey(keystroke)
 	}
 	return m, nil
 }
@@ -218,8 +218,8 @@ func (m Model) switched(mode Mode) Model {
 
 // handleRainKey applies the controls RG-006 gives Rain alone: `p` freezes and
 // resumes the field, `-` and `+` step the recency window, and `[` and `]` move
-// one fixed Scope page. Another view ignores them, so a keystroke never acts on
-// a field the operator is not looking at.
+// one fixed Scope page. It ignores them in another view, so a keystroke never acts
+// on a field the operator is not looking at. Stream gives `p` its own meaning.
 func (m Model) handleRainKey(keystroke string) Model {
 	if m.mode != ModeRain {
 		return m
@@ -236,6 +236,16 @@ func (m Model) handleRainKey(keystroke string) Model {
 	case "]":
 		m.rain = m.rain.paged(1)
 	}
+	return m
+}
+
+// handleStreamKey applies the condition keys v0.3.0 FR-005 gives Stream alone.
+func (m Model) handleStreamKey(keystroke string) Model {
+	if m.mode != ModeStream {
+		return m
+	}
+	width, height := m.budget()
+	m.stream = m.stream.narrowed(keystroke, m.state, width, contentHeight(height))
 	return m
 }
 
@@ -299,17 +309,20 @@ func (m Model) opened() Model {
 }
 
 // back undoes one step in Stream: it closes an open detail, which returns to the
-// unchanged focused event and viewport, and otherwise leaves an active filter for
-// Overview. Only Stream has such steps, so `esc` does nothing in another view: a
-// keystroke never acts on a view the operator is not looking at, the same rule
-// Rain's own controls follow. Switching away and back therefore returns to the
-// detail the operator left.
+// unchanged focused event and viewport, then clears the conditions besides the
+// Scope together, and then leaves a Scope condition for Overview. Only Stream has
+// such steps, so `esc` does nothing in another view: a keystroke never acts on a
+// view the operator is not looking at, the same rule Rain's own controls follow.
+// Switching away and back therefore returns to the detail the operator left.
 func (m Model) back() Model {
 	switch {
 	case m.mode != ModeStream:
 		return m
 	case m.stream.detail.open:
 		m.stream = m.stream.closedDetail()
+	case m.stream.filter.Narrowed():
+		width, height := m.budget()
+		m.stream = m.stream.filtered(domain.StreamFilter{Scope: m.stream.filter.Scope}, m.state, width, contentHeight(height))
 	case m.stream.filter.Active():
 		m = m.switched(ModeOverview)
 	}

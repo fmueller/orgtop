@@ -350,7 +350,7 @@ func renderFooter(mode Mode, stream stream, width int) string {
 // footerCandidates advertises only the controls the active view implements.
 // Stream's open detail is its own control surface: it scrolls its wrapped lines
 // and returns with `esc`, and it opens nothing further. A filtered list also
-// returns with `esc`.
+// advertises `esc`.
 func footerCandidates(mode Mode, stream stream) []string {
 	switch {
 	case mode == ModeRain:
@@ -385,22 +385,25 @@ var overviewFooterCandidates = []string{
 }
 
 // streamFooterCandidates advertises Stream's own controls: arrows move its
-// focused event, page keys move that focus by a page, and `enter` opens bounded
-// detail over the focused event.
-var streamFooterCandidates = contextualFooterLadder(
-	"enter detail",
-	[]string{"up/down focus", "pgup/pgdn page", "enter detail"},
-	[]string{"up/down focus", "enter detail"},
-)
+// focused event, page keys move that focus by a page, `enter` opens bounded
+// detail over the focused event, and `c`, `a`, and `p` narrow the list.
+var streamFooterCandidates = streamFooterLadder()
 
-// filteredFooterCandidates adds the `esc` that leaves a filtered Stream. The
-// passive hints give way before it (v0.3.0 FR-006).
-var filteredFooterCandidates = []string{
-	hintLine(fullNavigation, []string{"up/down focus", "pgup/pgdn page", "enter detail", "esc back"}),
-	hintLine(compactNavigation, []string{"up/down focus", "pgup/pgdn page", "enter detail", "esc back"}),
-	hintLine(compactNavigation, []string{"enter detail", "esc back"}),
-	hintLine(nil, []string{"enter detail"}),
-	quitHint,
+// filteredFooterCandidates adds the `esc` that clears the narrowing conditions or
+// leaves a Scope condition for Overview.
+var filteredFooterCandidates = streamFooterLadder("esc back")
+
+// streamFooterLadder builds the Stream list's hints with the optional way back.
+// The passive hints give way before the condition keys (v0.3.0 FR-006).
+func streamFooterLadder(back ...string) []string {
+	controls := slices.Concat([]string{"up/down focus", "pgup/pgdn page", "enter detail", "c category", "a actor", "p PR"}, back)
+	return []string{
+		hintLine(fullNavigation, controls),
+		hintLine(compactNavigation, controls),
+		hintLine(compactNavigation, slices.Concat([]string{"enter detail", "c/a/p narrow"}, back)),
+		hintLine(nil, []string{"enter detail"}),
+		quitHint,
+	}
 }
 
 // detailFooterCandidates advertises the open detail's own controls: it scrolls

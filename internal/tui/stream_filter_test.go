@@ -406,35 +406,55 @@ func TestRefreshUnderAFilter(t *testing.T) {
 	}
 }
 
-// TestFootersNameTheDrilldownKeys guards FR-006's footer priorities.
-func TestFootersNameTheDrilldownKeys(t *testing.T) {
+// TestFootersNameTheFilterKeys guards FR-006's footer priorities.
+func TestFootersNameTheFilterKeys(t *testing.T) {
 	cases := []struct {
-		width                  int
-		wantOverview, wantList string
+		width                                  int
+		wantOverview, wantList, wantUnfiltered string
 	}{
 		{
-			width:        120,
-			wantOverview: "1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter events · q quit",
-			wantList:     "1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter detail · esc back · q quit",
+			width:          160,
+			wantOverview:   "1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter events · q quit",
+			wantList:       "1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter detail · c category · a actor · p PR · esc back · q quit",
+			wantUnfiltered: "1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter detail · c category · a actor · p PR · q quit",
 		},
 		{
-			width:        85,
-			wantOverview: "1/2/3/tab switch · up/down focus · pgup/pgdn page · enter events · q quit",
-			wantList:     "1/2/3/tab switch · up/down focus · pgup/pgdn page · enter detail · esc back · q quit",
+			width:          120,
+			wantOverview:   "1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter events · q quit",
+			wantList:       "1/2/3/tab switch · up/down focus · pgup/pgdn page · enter detail · c category · a actor · p PR · esc back · q quit",
+			wantUnfiltered: "1/2/3/tab switch · up/down focus · pgup/pgdn page · enter detail · c category · a actor · p PR · q quit",
 		},
 		{
-			width:        80,
-			wantOverview: "1/2/3/tab switch · up/down focus · pgup/pgdn page · enter events · q quit",
-			wantList:     "1/2/3/tab switch · enter detail · esc back · q quit",
+			width:          100,
+			wantOverview:   "1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter events · q quit",
+			wantList:       "1/2/3/tab switch · enter detail · c/a/p narrow · esc back · q quit",
+			wantUnfiltered: "1/2/3/tab switch · enter detail · c/a/p narrow · q quit",
 		},
 		{
-			width:        60,
-			wantOverview: "1/2/3/tab switch · up/down focus · enter events · q quit",
-			wantList:     "1/2/3/tab switch · enter detail · esc back · q quit",
+			width:          80,
+			wantOverview:   "1/2/3/tab switch · up/down focus · pgup/pgdn page · enter events · q quit",
+			wantList:       "1/2/3/tab switch · enter detail · c/a/p narrow · esc back · q quit",
+			wantUnfiltered: "1/2/3/tab switch · enter detail · c/a/p narrow · q quit",
 		},
-		{width: narrowWidth, wantOverview: "1/2/3/tab switch · enter events · q quit", wantList: "enter detail · q quit"},
-		{width: 21, wantOverview: "enter events · q quit", wantList: "enter detail · q quit"},
-		{width: 20, wantOverview: quitHint, wantList: quitHint},
+		{
+			width:          60,
+			wantOverview:   "1/2/3/tab switch · up/down focus · enter events · q quit",
+			wantList:       "enter detail · q quit",
+			wantUnfiltered: "1/2/3/tab switch · enter detail · c/a/p narrow · q quit",
+		},
+		{
+			width:          40,
+			wantOverview:   "1/2/3/tab switch · enter events · q quit",
+			wantList:       "enter detail · q quit",
+			wantUnfiltered: "enter detail · q quit",
+		},
+		{
+			width:          21,
+			wantOverview:   "enter events · q quit",
+			wantList:       "enter detail · q quit",
+			wantUnfiltered: "enter detail · q quit",
+		},
+		{width: 20, wantOverview: quitHint, wantList: quitHint, wantUnfiltered: quitHint},
 	}
 	for _, testCase := range cases {
 		t.Run(fmt.Sprint(testCase.width), func(t *testing.T) {
@@ -444,6 +464,9 @@ func TestFootersNameTheDrilldownKeys(t *testing.T) {
 			}
 			if got := ansi.Strip(footerOf(t, scrolled(t, model, "enter").View().Content)); got != testCase.wantList {
 				t.Errorf("filtered Stream footer is %q, want %q", got, testCase.wantList)
+			}
+			if got := ansi.Strip(footerOf(t, scrolled(t, model, "2").View().Content)); got != testCase.wantUnfiltered {
+				t.Errorf("unfiltered Stream footer is %q, want %q", got, testCase.wantUnfiltered)
 			}
 		})
 	}
