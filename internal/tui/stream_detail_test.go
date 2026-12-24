@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -183,6 +184,39 @@ func TestStreamDetailWrapsEveryLogicalLineWithoutDroppingText(t *testing.T) {
 	}
 	if joined := strings.Join(rows, ""); !strings.Contains(joined, "Description: "+strings.TrimSpace(description)) {
 		t.Errorf("the wrapped detail lost description text:\n%v", rows)
+	}
+}
+
+// TestStreamDetailShowsTheLinkAfterTheEntity guards FR-007: detail adds a link as
+// its own field below the entity, wraps it like every detail line, and is
+// otherwise the detail of the same event without a link.
+func TestStreamDetailShowsTheLinkAfterTheEntity(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		width int
+		want  []string
+	}{
+		{"wide", wideWidth, []string{"Link: https://github.com/acme/api/pull/7"}},
+		{"wrapped", 28, []string{"Link: https://github.com/acm", "e/api/pull/7"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			scopes := detailScopes(t, "acme/api", "src")
+			evidence := detailEvidence(t, "linked", "acme/api", "alice", "opened #7", time.Minute, completeEvidence(t, "src/main.go"))
+			rendered := func() []string {
+				model := scopedStreamModel(t, scopes, []domain.EventEvidence{evidence})
+				return detailRows(t, opened(t, model, test.width, wideHeight).View().Content)
+			}
+
+			without := rendered()
+			evidence.Event.Link = "https://github.com/acme/api/pull/7"
+			entity := slices.Index(without, "Entity: pull_request"+separator+"#7")
+			if entity < 0 {
+				t.Fatalf("detail without a link names no entity:\n%v", without)
+			}
+			if got, want := rendered(), slices.Insert(slices.Clone(without), entity+1, test.want...); !slices.Equal(got, want) {
+				t.Errorf("detail with a link is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		})
 	}
 }
 

@@ -10,8 +10,9 @@ import (
 )
 
 // The field names bounded Stream event detail serializes its prepared facts
-// under, in the order RG-012 lists them. Every line is `Name: value`, so a fact
-// is named rather than positional and a value that wraps stays attributable.
+// under, in the order RG-012 lists them, with the link where FR-007 puts it.
+// Every line is `Name: value`, so a fact is named rather than positional and a
+// value that wraps stays attributable.
 const (
 	detailEventField       = "Event"
 	detailTimeField        = "Time"
@@ -19,6 +20,7 @@ const (
 	detailCategoryField    = "Category"
 	detailActorField       = "Actor"
 	detailEntityField      = "Entity"
+	detailLinkField        = "Link"
 	detailDescriptionField = "Description"
 	detailMemberField      = "Member"
 	detailUnknownField     = "Unknown"
@@ -62,11 +64,11 @@ func (d streamDetail) opened(eventID string) streamDetail {
 // reads the published snapshot alone: no API, cache, normalization, matching,
 // aggregation, or ranking work happens here, and no further fact is fetched.
 //
-// The optional actor and description are omitted when the normalization left
-// them empty, so detail never shows a named field with nothing behind it. Every
-// member Scope carries its current-PR qualification and every unknown Scope its
-// prepared reason; not-member Scopes are omitted, exactly as the row context
-// omits them.
+// The optional actor, link, and description are omitted when the normalization
+// left them empty, so detail never shows a named field with nothing behind it.
+// Every member Scope carries its current-PR qualification and every unknown
+// Scope its prepared reason; not-member Scopes are omitted, exactly as the row
+// context omits them.
 func detailLines(scoped domain.ScopedEvent, tokens map[domain.ScopeIdentity]string, anchor time.Time) []string {
 	event := scoped.Event
 	lines := []string{
@@ -79,6 +81,9 @@ func detailLines(scoped domain.ScopedEvent, tokens map[domain.ScopeIdentity]stri
 		lines = append(lines, detailField(detailActorField, event.Actor))
 	}
 	lines = append(lines, detailField(detailEntityField, entityDetail(event)))
+	if event.Link != "" {
+		lines = append(lines, detailField(detailLinkField, event.Link))
+	}
 	if event.Description != "" {
 		lines = append(lines, detailField(detailDescriptionField, event.Description))
 	}

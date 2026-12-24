@@ -29,8 +29,8 @@ const (
 	EntityOther       EntityKind = "other"
 )
 
-// Event is a source-independent OrgTop occurrence. Actor, EntityRef, and
-// Description are optional detail; ID, OccurredAt, Repository, Category, and
+// Event is a source-independent OrgTop occurrence. Actor, EntityRef, Link,
+// and Description are optional detail; ID, OccurredAt, Repository, Category, and
 // EntityKind are always populated by a successful normalization.
 type Event struct {
 	// ID is the stable source event ID used for deduplication.
@@ -47,6 +47,8 @@ type Event struct {
 	EntityKind EntityKind
 	// EntityRef is the optional reference to that entity.
 	EntityRef string
+	// Link is the optional finished address of that entity at the source.
+	Link string
 	// Description is concise human-readable detail.
 	Description string
 	// Evidence names the changed-file evidence this event needs before its path

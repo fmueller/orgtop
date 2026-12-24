@@ -20,6 +20,7 @@ workflow refuses to publish otherwise.
 - `c`, `a`, and `p` narrow Stream by category, by the focused event's actor, and by
   its pull request. The conditions combine with each other and with an opened Scope,
   and the line above the events names each one. `esc` clears all three together.
+- Event detail shows a `Link` to the pull request, issue, or pushed commit on GitHub.
 
 ### Changed
 
