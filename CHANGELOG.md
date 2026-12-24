@@ -11,6 +11,18 @@ workflow refuses to publish otherwise.
 
 ## [Unreleased]
 
+### Changed
+
+- Overview marks one focused Scope row. `up`, `down`, `pgup`, and `pgdn` move that
+  focus instead of scrolling, and once moved it stays on its Scope when a refresh
+  reorders the rows.
+
+### Fixed
+
+- `up`, `down`, `pgup`, and `pgdn` no longer scroll Overview while Rain is open.
+- At 40 columns Overview no longer cuts a Scope token such as `P10` to `P1`. It
+  cuts the counts with `…` instead.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

@@ -1,12 +1,12 @@
 ---
 id: T-132-focus-one-scope-row-in-overview
 title: Focus one Scope row in Overview
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.3.0.md#scope-drilldown
 dependencies:
     - T-131-ready-the-documentation-guards-for-v0-3-0
-updated_at: "2026-12-23T19:31:47Z"
+updated_at: "2026-12-24T14:20:03Z"
 ---
 
 # T-132-focus-one-scope-row-in-overview Focus one Scope row in Overview
@@ -38,6 +38,37 @@ shows the user's place and keeps it when a refresh reorders the rows.
 
 - Record focused test output, `task check`, and a rendered `40x10` and `100x24`
   Overview.
+- The focus tests fail on `4c09f12`, which draws no marker, and pass on the change with
+  `go test ./internal/tui ./cmd/orgtop`. `task check` passes in full.
+- `40x10`, after `down`:
+
+  ```text
+  OVERVIEW · POLLING · PATH ?4 · 4 scopes
+    R1  6 act · 0 PR evts · 6 push
+  ▸ P3  3 act · 2 unk · 0 PR evts · 3 push
+    P2  1 act · 2 unk · 0 PR evts · 1 push
+    R4  No activity in retained snapshot
+
+  1/2/3/tab switch · q quit
+  ```
+
+- `100x24`, after `down`, without the empty body lines:
+
+  ```text
+  OrgTop · OVERVIEW · POLLING · PATH ?4 · acme/web, acme/api
+    R1 acme/api          6 activity · 0 PR events · 6 pushes
+  ▸ P3 acme/api:src/**   3 activity · 2 unknown · 0 PR events · 3 pushes
+    P2 acme/api:docs/**  1 activity · 2 unknown · 0 PR events · 1 push
+    R4 acme/web          No activity in retained snapshot
+
+  1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · q quit
+  ```
+
+- Changed test expectations follow from FR-001's first item (focus keys, two-cell
+  prefix) or its footer item.
+- At 40 columns the prefix could cut `P10` to `P1` or hide the counts. Overview now
+  keeps the token and cuts the end of the counts. The spec does not say what happens
+  to focus after an empty selection; it keeps its Scope for the next one.
 
 ## Implementation Notes
 
@@ -49,3 +80,5 @@ shows the user's place and keeps it when a refresh reorders the rows.
   drilldown task.
 - Required reading: `AGENTS.md`, the spec sections named here, and the files named
   here. Read `specs/v0.2.0.md` only at the sections a test or comment cites.
+- 2026-12-24T14:20:03Z: verification pass
+- 2026-12-24T14:20:03Z: Overview marks, moves, and follows one focused Scope row; enter stays inert until T-133

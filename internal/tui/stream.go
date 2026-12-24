@@ -26,9 +26,9 @@ const streamGaps = 4
 // these are Stream's.
 const streamChrome = 2
 
-// streamFocusBlank reserves the two cells every Stream row uses for focus
-// feedback. Keeping the prefix on unfocused rows preserves the column alignment
-// while the marker moves with focus.
+// streamFocusBlank reserves the two cells every Stream and Overview row uses for
+// focus feedback. Keeping the prefix on unfocused rows preserves the column
+// alignment while the marker moves with focus.
 const streamFocusBlank = "  "
 
 // boundedDisclosure is what Stream adds to its event count when the FR-006 bound
@@ -88,17 +88,7 @@ func (s stream) scrolled(keystroke string, state State, width, height int) strea
 	}
 	_, lines, rowHeight := streamContent(state, width, height)
 	s = s.contained(len(lines), rowHeight)
-	step := max(rowHeight, 1)
-	switch keystroke {
-	case "up":
-		s.focus--
-	case "down":
-		s.focus++
-	case "pgup":
-		s.focus -= step
-	case "pgdown":
-		s.focus += step
-	}
+	s.focus = stepped(s.focus, keystroke, rowHeight)
 	return s.contained(len(lines), rowHeight)
 }
 
@@ -109,19 +99,7 @@ func (s stream) contained(count, height int) stream {
 		return s
 	}
 	s.focus = min(max(s.focus, 0), count-1)
-	if height == 0 {
-		s.offset = s.retained(count)
-		return s
-	}
-	s.offset = s.clamped(count, height)
-	if height < 0 {
-		return s
-	}
-	if s.focus < s.offset {
-		s.offset = s.focus
-	} else if s.focus >= s.offset+height {
-		s.offset = s.focus - height + 1
-	}
+	s.viewport = s.revealing(s.focus, count, height)
 	return s
 }
 
@@ -315,8 +293,8 @@ func streamFocusPrefix(focused bool, set charset) string {
 	return "> "
 }
 
-// renderStreamBody windows and shortens Stream rows while preserving the focus
-// marker at the smallest positive widths. The generic body renderer quite
+// renderStreamBody windows and shortens Stream or Overview rows while preserving
+// the focus marker at the smallest positive widths. The generic body renderer quite
 // correctly announces a shortened line with `…`, but that would hide the one
 // character that tells the operator which row an arrow key moved to.
 func renderStreamBody(lines []string, view viewport, width, height, focus int, set charset) string {

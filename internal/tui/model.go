@@ -251,17 +251,13 @@ func (m Model) resizedRain() Model {
 }
 
 // clampedViews applies the current body budgets to the retained Overview and
-// Stream navigation state. It preserves numeric position where possible and
-// prevents a repeated resize or refresh from leaving a blank trailing window.
+// Stream navigation state. Overview's moved focus follows its Scope. Otherwise it
+// preserves numeric position where possible and prevents a repeated resize or
+// refresh from leaving a blank trailing window.
 func (m Model) clampedViews() Model {
 	width, height := m.budget()
 	bodyHeight := contentHeight(height)
-	overviewLines := len(overviewLines(m.state, width))
-	if bodyHeight == 0 {
-		m.overview.offset = m.overview.retained(overviewLines)
-	} else {
-		m.overview.offset = m.overview.clamped(overviewLines, bodyHeight)
-	}
+	m.overview = m.overview.reconciled(m.state, bodyHeight)
 	// The open detail follows its stable source event ID before focus is
 	// clamped, so the clamp reconciles the index the detail moved to rather
 	// than the one the previous snapshot left behind.
@@ -294,17 +290,18 @@ func (m Model) closedDetail() Model {
 	return m
 }
 
-// scroll delegates a scrolling keystroke to the active view within the content
-// area the shared chrome leaves. Both views scroll through the same mechanism,
-// each over its own offset (FR-009, FR-010).
+// scroll delegates a movement keystroke to the active view within the content
+// area the shared chrome leaves. Rain has no rows to move through, so the
+// keystroke does not reach a view behind it.
 func (m Model) scroll(keystroke string) Model {
 	width, height := m.budget()
 	bodyHeight := contentHeight(height)
-	if m.mode == ModeStream {
+	switch m.mode {
+	case ModeOverview:
+		m.overview = m.overview.scrolled(keystroke, m.state, bodyHeight)
+	case ModeStream:
 		m.stream = m.stream.scrolled(keystroke, m.state, width, bodyHeight)
-		return m
 	}
-	m.overview = m.overview.scrolled(keystroke, m.state, width, bodyHeight)
 	return m
 }
 
@@ -412,6 +409,9 @@ func quietOverviewRange(offset, total, height int) overflowRange {
 	if last < first {
 		return overflowRange{kind: "scopes", total: total}
 	}
+	if first == 1 && last == total {
+		return overflowRange{}
+	}
 	return overflowRange{kind: "scopes", first: first, last: last, total: total}
 }
 
@@ -460,7 +460,7 @@ func (m Model) body(width, height int) string {
 	case ModeRain:
 		return m.rain.render(m.state, m.interesting, m.charset, m.capability, width, height)
 	default:
-		return m.overview.render(m.state, width, height)
+		return m.overview.render(m.state, m.charset, width, height)
 	}
 }
 

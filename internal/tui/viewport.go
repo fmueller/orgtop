@@ -14,17 +14,7 @@ type viewport struct {
 // move, so a refresh that shrank the content or a resize that grew the body
 // never leaves the window past its last position.
 func (v viewport) scrolled(keystroke string, count, height int) viewport {
-	moved := viewport{offset: v.clamped(count, height)}
-	switch keystroke {
-	case "up":
-		moved.offset--
-	case "down":
-		moved.offset++
-	case "pgup":
-		moved.offset -= height
-	case "pgdown":
-		moved.offset += height
-	}
+	moved := viewport{offset: stepped(v.clamped(count, height), keystroke, height)}
 	return viewport{offset: moved.clamped(count, height)}
 }
 
@@ -35,6 +25,36 @@ func (v viewport) clamped(count, height int) int {
 		return 0
 	}
 	return min(max(v.offset, 0), max(count-height, 0))
+}
+
+// revealing returns the viewport moved only enough to show the line. Without
+// body rows there is no window to align, so the offset is only retained.
+func (v viewport) revealing(line, count, height int) viewport {
+	if height == 0 {
+		return viewport{offset: v.retained(count)}
+	}
+	offset := v.clamped(count, height)
+	if height > 0 {
+		offset = min(max(offset, line-height+1), line)
+	}
+	return viewport{offset: offset}
+}
+
+// stepped returns the focus or offset moved by one keystroke in a body of height
+// rows. The caller bounds the result by its own rows.
+func stepped(position int, keystroke string, height int) int {
+	page := max(height, 1)
+	switch keystroke {
+	case "up":
+		return position - 1
+	case "down":
+		return position + 1
+	case "pgup":
+		return position - page
+	case "pgdown":
+		return position + page
+	}
+	return position
 }
 
 // retained bounds an offset while a reported terminal size has no body rows.

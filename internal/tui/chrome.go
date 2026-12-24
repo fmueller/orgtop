@@ -350,7 +350,7 @@ func footerCandidates(mode Mode, detail bool) []string {
 	case mode == ModeStream:
 		return streamFooterCandidates
 	}
-	return scrollFooterCandidates
+	return overviewFooterCandidates
 }
 
 // The shared navigation hint every footer leads with, in its full and its
@@ -360,10 +360,11 @@ var (
 	compactNavigation = []string{"1/2/3/tab switch"}
 )
 
-// scrollFooterCandidates advertises the scrolling views' controls.
-var scrollFooterCandidates = footerLadder(
-	[]string{"up/down scroll", "pgup/pgdn page"},
-	[]string{"up/down scroll"},
+// overviewFooterCandidates advertises Overview's own controls: arrows move its
+// focused Scope row and page keys move that focus by a page.
+var overviewFooterCandidates = footerLadder(
+	[]string{"up/down focus", "pgup/pgdn page"},
+	[]string{"up/down focus"},
 )
 
 // streamFooterCandidates advertises Stream's own controls: arrows move its
