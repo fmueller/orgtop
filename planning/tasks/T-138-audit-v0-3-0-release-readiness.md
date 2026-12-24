@@ -39,8 +39,9 @@ reports findings. It does not tag, publish, or change behavior.
 - Record `task check`, `task build:cross`, `task run:smoke`, `task release:check`, and
   `task test:mutate BASE=<v0.3.0 base>`.
 - Evidence: `docs/testing/v0.3.0-readiness.md`, audited at `cf531a7`. No behavior
-  defect. Two findings, both closed: a missing changelog entry, fixed here, and a gap
-  in the marker tests, covered by a recorded run.
+  defect. Four findings, all closed: a missing changelog entry, fixed in `c99b789`; a
+  gap in the marker tests, covered by a recorded run; and two README differences that
+  independent QA found at `c99b789`, fixed after it.
 
 ## Implementation Notes
 

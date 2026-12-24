@@ -128,9 +128,11 @@ sample of the last 15 minutes.
 A visible focus marker shows the focused Scope in Overview and the focused event
 in Stream. It is `▸`, or `>` in a terminal without UTF-8. In the footer,
 `enter detail` opens event detail, and from there `esc back`
-returns to that event and its viewport. A narrow footer keeps the active action
-beside `q quit` and drops other hints first; the keys still work without their
-hints. For the filter that `enter`, `c`, `a`, and `p` set, see
+returns to that event and its viewport. In Overview and Stream, a narrow footer
+drops other hints first and keeps `enter events`, `enter detail`, or, in event
+detail, `esc back` beside `q quit`. When that does not fit either, as in Overview
+and the Stream list at 20 columns, only `q quit` remains. The keys still work
+without their hints. For the filter that `enter`, `c`, `a`, and `p` set, see
 [Stream filter](#stream-filter).
 
 ## What to expect
@@ -322,7 +324,8 @@ Here 12 events match, and Stream lists 180 without the filter.
 
 - **Scope** comes from `enter` in Overview. The list holds the Scope's
   `activity` and its `unknown` events, so its length is the sum of both counts.
-- **Category** comes from `c`.
+- **Category** comes from `c`. `comment` holds only comments on pull requests; a
+  comment on an issue is under `other`.
 - **Actor** comes from `a` and ignores letter case.
 - **Pull request** comes from `p` and matches both the repository and the number.
   `p` does nothing on an event without a pull request, such as a push.
