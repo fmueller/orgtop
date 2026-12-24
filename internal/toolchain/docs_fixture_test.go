@@ -337,7 +337,7 @@ func TestDeferredClaimsMatchOnWordBoundaries(t *testing.T) {
 // TestDeferredClaimsCatchSpellingVariants covers the escape the word-boundary
 // match leaves open: a deferred capability written with a hyphen, split into two
 // words, or run solid is the same promise to a reader, so each spelling must
-// trip the gate under every keyed spec version.
+// trip the gate under every spec version that defers it.
 func TestDeferredClaimsCatchSpellingVariants(t *testing.T) {
 	t.Parallel()
 

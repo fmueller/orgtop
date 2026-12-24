@@ -59,6 +59,10 @@ var deferredClaimsBySpec = map[string][]string{
 		"drilldown", "drill-down", "drill down",
 		"live activity", "realtime", "real time", "real-time", "webhook",
 	},
+	"v0.3.0": {
+		"search", "clustering", "inspect", "baseline", "trend",
+		"live activity", "realtime", "real time", "real-time", "webhook",
+	},
 }
 
 // documentedControls are the key bindings the footer advertises, scrolling
@@ -831,18 +835,20 @@ func helpRainWindowProblems(usage string) []string {
 }
 
 // TestInterestingNowSpecUsesTheDisclosedCollapseForms keeps the normative
-// RG-007 section in step with the shipped renderer. The section is bounded by
-// its stable heading anchors so older references remain valid while its exact
-// presentation contract can evolve without leaving contradictory forms behind.
+// RG-007 section in step with the shipped renderer. It reads v0.2.0 whichever
+// spec is active, because v0.3.0 FR-001 keeps that contract in force without
+// restating it. The section is bounded by its stable heading anchors so older
+// references remain valid while its exact presentation contract can evolve
+// without leaving contradictory forms behind.
 func TestInterestingNowSpecUsesTheDisclosedCollapseForms(t *testing.T) {
-	spec := readFile(t, filepath.Join(repoRoot, "specs", activeSpecVersion(t)+".md"))
+	spec := readFile(t, filepath.Join(repoRoot, "specs", "v0.2.0.md"))
 	start := strings.Index(spec, "### RG-007 Interesting Now Selection Contract")
 	if start < 0 {
-		t.Fatal("the active spec does not contain the RG-007 boundary")
+		t.Fatal("specs/v0.2.0.md does not contain the RG-007 boundary")
 	}
 	end := strings.Index(spec[start:], "### RG-008 Shared Visual Semantics Contract")
 	if end < 0 {
-		t.Fatal("the active spec does not contain the RG-007 and RG-008 boundaries")
+		t.Fatal("specs/v0.2.0.md does not contain the RG-007 and RG-008 boundaries")
 	}
 	section := spec[start : start+end]
 

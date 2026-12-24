@@ -1,11 +1,11 @@
 ---
 id: T-131-ready-the-documentation-guards-for-v0-3-0
 title: Ready the documentation guards for v0.3.0
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.3.0.md#investigation-documentation-and-readiness
 dependencies: []
-updated_at: "2026-12-23T19:31:47Z"
+updated_at: "2026-12-24T13:34:46Z"
 ---
 
 # T-131-ready-the-documentation-guards-for-v0-3-0 Ready the documentation guards for v0.3.0
@@ -41,6 +41,9 @@ spec.
 ## Verification Notes
 
 - Record both runs and the full `task check` result.
+- v0.3.0 base: `722eb00bc037f61daab20fddd185da4d3020a9ae`, the commit this task
+  started from. It is also the v0.2.0 release candidate on `main`, not yet published.
+- `task check` passes in full on the finished change, before the status update.
 
 ## Implementation Notes
 
@@ -52,3 +55,5 @@ spec.
 - While v0.2.0 is active `taskrail next` skips this task, so start it by ID.
 - Required reading: `AGENTS.md`, the spec sections named here, and the files named
   here. Read `specs/v0.2.0.md` only at the sections a test or comment cites.
+- 2026-12-24T13:34:46Z: v0.3.0 activated; with it active, TestInterestingNowSpecUsesTheDisclosedCollapseForms and TestDocumentationDescribesTheShippedSurface failed before the change (missing RG-007 boundary, no v0.3.0 deferred list) and pass after it.
+- 2026-12-24T13:34:46Z: verification pass
