@@ -29,8 +29,8 @@ const (
 	EntityOther       EntityKind = "other"
 )
 
-// Event is a source-independent OrgTop occurrence. Actor, EntityRef, and
-// Description are optional detail; ID, OccurredAt, Repository, Category, and
+// Event is a source-independent OrgTop occurrence. Actor, EntityRef, Link,
+// and Description are optional detail; ID, OccurredAt, Repository, Category, and
 // EntityKind are always populated by a successful normalization.
 type Event struct {
 	// ID is the stable source event ID used for deduplication.
@@ -47,6 +47,8 @@ type Event struct {
 	EntityKind EntityKind
 	// EntityRef is the optional reference to that entity.
 	EntityRef string
+	// Link is the optional finished address of that entity at the source.
+	Link string
 	// Description is concise human-readable detail.
 	Description string
 	// Evidence names the changed-file evidence this event needs before its path
@@ -54,6 +56,28 @@ type Event struct {
 	// normalization; an event with no supported evidence form carries a settled
 	// unsupported descriptor rather than a zero value.
 	Evidence EvidenceDescriptor
+}
+
+// PullRequest identifies one pull request. Its number alone does not, because
+// every repository counts its own.
+type PullRequest struct {
+	Repository Repository
+	// Ref is the reference an event carries as its EntityRef.
+	Ref string
+}
+
+// equal reports whether both name the same pull request.
+func (p PullRequest) equal(other PullRequest) bool {
+	return p.Ref == other.Ref && p.Repository.Key() == other.Repository.Key()
+}
+
+// PullRequest returns the pull request the event refers to, or the zero one when
+// it refers to none or the source gave no reference.
+func (e Event) PullRequest() PullRequest {
+	if e.EntityKind != EntityPullRequest || e.EntityRef == "" {
+		return PullRequest{}
+	}
+	return PullRequest{Repository: e.Repository, Ref: e.EntityRef}
 }
 
 // Deduplicate returns the events with repeated source event IDs removed, keeping

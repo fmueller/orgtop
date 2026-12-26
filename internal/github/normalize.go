@@ -88,6 +88,7 @@ func normalizeEvent(requested domain.Repository, index int, payload eventPayload
 		Category:    category,
 		EntityKind:  kind,
 		EntityRef:   ref,
+		Link:        entityLink(repository, payload),
 		Description: description,
 		Evidence:    changedFileEvidence(repository, payload),
 	}, nil
@@ -160,6 +161,46 @@ func classifyIssueComment(detail *detailPayload) (domain.Category, domain.Entity
 		return domain.CategoryComment, domain.EntityPullRequest, ref, pullRequestCommentDescription(ref)
 	}
 	return domain.CategoryOther, domain.EntityOther, ref, issueCommentDescription(ref)
+}
+
+// entityLink returns the github.com address of the pull request, issue, or commit
+// the event refers to, or "" when the event names none. It is built from validated
+// identities only: a URL in the response is untrusted and never read.
+func entityLink(repository domain.Repository, payload eventPayload) string {
+	detail := payload.Payload
+	if detail == nil {
+		return ""
+	}
+	switch payload.Type {
+	case typePush:
+		if sha, ok := domain.NormalizeObjectSHA(strings.TrimSpace(detail.Head)); ok {
+			return repositoryLink(repository, "commit", sha)
+		}
+	case typePullRequest, typePullRequestReview, typePullRequestReviewComment:
+		if detail.PullRequest != nil {
+			return numberLink(repository, "pull", detail.PullRequest.Number)
+		}
+	case typeIssueComment:
+		if detail.Issue == nil {
+			return ""
+		}
+		if detail.Issue.PullRequest != nil {
+			return numberLink(repository, "pull", detail.Issue.Number)
+		}
+		return numberLink(repository, "issues", detail.Issue.Number)
+	}
+	return ""
+}
+
+func numberLink(repository domain.Repository, section string, number int) string {
+	if number <= 0 {
+		return ""
+	}
+	return repositoryLink(repository, section, strconv.Itoa(number))
+}
+
+func repositoryLink(repository domain.Repository, section, id string) string {
+	return "https://github.com/" + repository.String() + "/" + section + "/" + id
 }
 
 func pushDescription(detail *detailPayload) string {

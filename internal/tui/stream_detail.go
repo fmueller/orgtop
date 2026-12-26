@@ -10,8 +10,9 @@ import (
 )
 
 // The field names bounded Stream event detail serializes its prepared facts
-// under, in the order RG-012 lists them. Every line is `Name: value`, so a fact
-// is named rather than positional and a value that wraps stays attributable.
+// under, in the order RG-012 lists them, with the link where FR-007 puts it.
+// Every line is `Name: value`, so a fact is named rather than positional and a
+// value that wraps stays attributable.
 const (
 	detailEventField       = "Event"
 	detailTimeField        = "Time"
@@ -19,6 +20,7 @@ const (
 	detailCategoryField    = "Category"
 	detailActorField       = "Actor"
 	detailEntityField      = "Entity"
+	detailLinkField        = "Link"
 	detailDescriptionField = "Description"
 	detailMemberField      = "Member"
 	detailUnknownField     = "Unknown"
@@ -62,11 +64,11 @@ func (d streamDetail) opened(eventID string) streamDetail {
 // reads the published snapshot alone: no API, cache, normalization, matching,
 // aggregation, or ranking work happens here, and no further fact is fetched.
 //
-// The optional actor and description are omitted when the normalization left
-// them empty, so detail never shows a named field with nothing behind it. Every
-// member Scope carries its current-PR qualification and every unknown Scope its
-// prepared reason; not-member Scopes are omitted, exactly as the row context
-// omits them.
+// The optional actor, link, and description are omitted when the normalization
+// left them empty, so detail never shows a named field with nothing behind it.
+// Every member Scope carries its current-PR qualification and every unknown
+// Scope its prepared reason; not-member Scopes are omitted, exactly as the row
+// context omits them.
 func detailLines(scoped domain.ScopedEvent, tokens map[domain.ScopeIdentity]string, anchor time.Time) []string {
 	event := scoped.Event
 	lines := []string{
@@ -79,6 +81,9 @@ func detailLines(scoped domain.ScopedEvent, tokens map[domain.ScopeIdentity]stri
 		lines = append(lines, detailField(detailActorField, event.Actor))
 	}
 	lines = append(lines, detailField(detailEntityField, entityDetail(event)))
+	if event.Link != "" {
+		lines = append(lines, detailField(detailLinkField, event.Link))
+	}
 	if event.Description != "" {
 		lines = append(lines, detailField(detailDescriptionField, event.Description))
 	}
@@ -194,15 +199,15 @@ func leadingChunk(text string, width int) (chunk, rest string, clipped bool) {
 
 // detailContent returns the wrapped detail lines of the open detail, how many
 // graphemes the width replaced with the placeholder, and whether detail is open
-// over an event the current snapshot still holds. A detail whose event a refresh
-// removed reports closed, so no caller renders or accounts for lines the
-// snapshot no longer prepares.
-func detailContent(state State, detail streamDetail, width int) ([]string, int, bool) {
-	if !detail.open {
+// over an event Stream still lists. A detail whose event a refresh removed from
+// the snapshot or the filter reports closed, so no caller renders or accounts for
+// lines Stream no longer prepares.
+func (s stream) detailContent(state State, width int) ([]string, int, bool) {
+	if !s.detail.open {
 		return nil, 0, false
 	}
-	events := state.Scoped.StreamEvents()
-	index, found := eventIndex(events, detail.eventID)
+	events := s.events(state)
+	index, found := eventIndex(events, s.detail.eventID)
 	if !found {
 		return nil, 0, false
 	}

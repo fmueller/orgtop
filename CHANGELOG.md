@@ -11,6 +11,33 @@ workflow refuses to publish otherwise.
 
 ## [Unreleased]
 
+### Added
+
+- `enter` on the focused Overview row opens Stream with only that Scope's retained
+  events, and `esc` in that list returns to the Scope in Overview. `STREAM*` and a
+  line such as `12 of 180 events · P2 acme/api:src/**` show the filter. Leaving
+  Stream clears it.
+- `c`, `a`, and `p` narrow Stream by category, by the focused event's actor, and by
+  its pull request. The conditions combine with each other and with an opened Scope,
+  and the line above the events names each one. `esc` clears all three together
+  before it leaves an opened Scope.
+- Event detail shows a `Link` to the pull request, issue, or pushed commit on GitHub.
+
+### Changed
+
+- Overview marks one focused Scope row. `up`, `down`, `pgup`, and `pgdn` move that
+  focus instead of scrolling, and once moved it stays on its Scope when a refresh
+  reorders the rows.
+
+### Fixed
+
+- `up`, `down`, `pgup`, and `pgdn` no longer scroll Overview while Rain is open.
+- At 40 columns Overview no longer cuts a Scope token such as `P10` to `P1`. It
+  cuts the counts with `…` instead.
+- When no Scope has activity, the Overview header no longer shows a range such as
+  `scopes 1-3 of 3` while every Scope row is visible. With room for one row,
+  Overview shows the focused Scope, not `No recent activity in retained snapshot`.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

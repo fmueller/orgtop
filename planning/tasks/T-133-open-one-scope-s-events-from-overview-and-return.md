@@ -1,12 +1,12 @@
 ---
 id: T-133-open-one-scope-s-events-from-overview-and-return
 title: Open one Scope's events from Overview and return
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.3.0.md#scope-drilldown
 dependencies:
     - T-132-focus-one-scope-row-in-overview
-updated_at: "2026-12-23T19:31:47Z"
+updated_at: "2026-12-24T14:57:18Z"
 ---
 
 # T-133-open-one-scope-s-events-from-overview-and-return Open one Scope's events from Overview and return
@@ -43,6 +43,59 @@ place. Implements FR-003 and the Scope parts of FR-004 and FR-006.
 
 - Record focused test output, `task check`, and a recording or captures of Overview,
   the filtered Stream, detail, and the return.
+- The drilldown tests fail on `60f7454`, where `enter` does nothing in Overview, and
+  pass on the change with `go test ./internal/domain ./internal/tui`. `task check`
+  passes in full.
+- Unfiltered Stream: 18,400 renders over five fixtures, four freshness states, both
+  character sets, ten widths, seven heights, and eight key sequences are
+  byte-identical to `2ac6073`, the last commit before v0.3.0 was activated.
+- Terminal captures at `100x14`, without the empty body lines. Overview after `down`:
+
+  ```text
+  OrgTop · OVERVIEW · POLLING · PATH ?2 · acme/api, acme/web, acme/infra, acme/docs · updated 14:54:56
+    R1 acme/api         9 activity · 6 PR events · 3 pushes
+  ▸ R5 acme/web         5 activity · 3 PR events · 2 pushes
+    P2 acme/api:src/**  4 activity · 2 unknown · 2 PR events · 2 pushes
+    R4 acme/infra       3 activity · 2 PR events · 1 push
+    R3 acme/docs        1 activity · 0 PR events · 1 push
+  1 overview · 2 stream · 3 rain · tab switch · up/down focus · pgup/pgdn page · enter events · q quit
+  ```
+
+  After `enter`:
+
+  ```text
+  OrgTop · STREAM* · POLLING · PATH ?2 · acme/api, acme/web, acme/infra, acme/docs · updated 14:54:56
+  5 of 18 events · R5 acme/web
+    age  repository  category      scopes  actor · description
+  ▸  4m  acme/web    push          in R5   bob · pushed 2 commits to main
+    11m  acme/web    pull request  in R5   carol · opened #41
+    18m  acme/web    review        in R5   alice · approved #42
+    25m  acme/web    push          in R5   bob · pushed 2 commits to main
+    32m  acme/web    pull request  in R5   carol · opened #44
+  1/2/3/tab switch · up/down focus · pgup/pgdn page · enter detail · esc back · q quit
+  ```
+
+  After `down`, `enter`:
+
+  ```text
+  OrgTop · STREAM* · POLLING · PATH ?2 · acme/api, acme/web, acme/infra, acme/docs · updated 14:54:56
+  Event: acme/web-1
+  Time: 2026-12-24T14:43:56Z · 11m
+  Repository: acme/web
+  Category: pull request
+  Actor: carol
+  Entity: pull_request · #41
+  Description: opened #41
+  Member: R5 acme/web
+  1 overview · 2 stream · 3 rain · tab switch · up/down scroll · pgup/pgdn page · esc back · q quit
+  ```
+
+  After `esc`, `esc` the screen is byte-identical to the first capture.
+- One existing expectation changed: `TestFooterAdvertisesOnlyImplementedControls` now
+  requires `enter events` and allows `enter`. FR-001's items on `enter` in Overview and
+  on the footers allow it.
+- The spec does not say how a dropped Scope's label shortens, because it has no token
+  any more. It keeps its whole label, so A-009 holds on a narrow truncated Stream.
 
 ## Implementation Notes
 
@@ -62,3 +115,5 @@ place. Implements FR-003 and the Scope parts of FR-004 and FR-006.
   it.
 - Required reading: `AGENTS.md`, the spec sections named here, and the files named
   here. Read `specs/v0.2.0.md` only at the sections a test or comment cites.
+- 2026-12-24T14:57:11Z: verification pass
+- 2026-12-24T14:57:18Z: enter opens one Scope's events, esc returns to its Overview row, and leaving Stream clears the filter

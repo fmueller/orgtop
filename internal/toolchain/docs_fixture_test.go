@@ -113,7 +113,15 @@ Stream uses a visible focus marker. ~enter detail~ opens local event detail;
 ~esc back~ returns to that event and its viewport. The ~enter~ and ~esc~ keys are
 kept beside ~q quit~ at narrow widths.
 
-~1~ ~2~ ~3~ ~tab~ ~up~ ~down~ ~pgup~ ~pgdown~ ~enter~ ~esc~ ~-~ ~+~ ~p~ ~[~ ~]~ ~q~ ~ctrl+c~
+| Key | Effect |
+|---|---|
+| ~enter~ | Overview: open that Scope. Stream: open that event |
+| ~esc~ | Leaves event detail, then the category, actor, and pull request, then goes to Overview |
+| ~c~ | Stream: next category |
+| ~a~ | Stream: one actor |
+| ~p~ | Stream: one pull request. Rain: pause |
+
+~1~ ~2~ ~3~ ~tab~ ~up~ ~down~ ~pgup~ ~pgdown~ ~-~ ~+~ ~[~ ~]~ ~q~ ~ctrl+c~
 
 <!-- docs:rain-windows -->
 ## The Rain field
@@ -224,6 +232,10 @@ func TestChecksFailWhenAGuardedClaimIsDropped(t *testing.T) {
 		"the Stream focus":                  {drop: "visible focus marker", check: streamDetailControlProblems},
 		"the Stream section":                {drop: "<!-- docs:stream-controls -->", check: streamDetailControlProblems},
 		"the Stream viewport return":        {drop: "returns to that event and its viewport", check: streamDetailControlProblems},
+		"the drilldown key":                 {drop: "Overview: open that Scope. ", check: streamDetailControlProblems},
+		"the category key":                  {drop: "| `c` | Stream: next category |", check: streamDetailControlProblems},
+		"the actor key":                     {drop: "| `a` | Stream: one actor |", check: streamDetailControlProblems},
+		"the pull-request key":              {drop: "Stream: one pull request. ", check: streamDetailControlProblems},
 		"the unknown empty state":           {drop: "No confirmed activity · U unknown", check: overviewCountsProblems},
 		"the polling label":                 {drop: "POLLING", check: pollingAndControlProblems},
 		"a credential step":                 {drop: "GITHUB_TOKEN", check: credentialContractProblems},
@@ -243,6 +255,13 @@ func TestChecksFailWhenAGuardedClaimIsDropped(t *testing.T) {
 		"the Rain overlap claim":            {drop: "every matching Scope column", check: rainMembershipProblems},
 		"the Rain pause claim":              {drop: "does not stop polling", check: rainMembershipProblems},
 		"the membership section":            {drop: "<!-- docs:rain-membership -->", check: rainMembershipProblems},
+		"the esc order": {
+			mutate: func(readme string) string {
+				return strings.Replace(readme, "event detail, then the category, actor, and pull request,",
+					"the category, actor, and pull request, then event detail,", 1)
+			},
+			check: streamDetailControlProblems,
+		},
 		"a quoted diagnostic": {
 			drop:  `at byte 4: empty segment`,
 			check: func(readme string) []string { return pathDiagnosticProblems(readme, diagnostics) },
@@ -337,7 +356,7 @@ func TestDeferredClaimsMatchOnWordBoundaries(t *testing.T) {
 // TestDeferredClaimsCatchSpellingVariants covers the escape the word-boundary
 // match leaves open: a deferred capability written with a hyphen, split into two
 // words, or run solid is the same promise to a reader, so each spelling must
-// trip the gate under every keyed spec version.
+// trip the gate under every spec version that defers it.
 func TestDeferredClaimsCatchSpellingVariants(t *testing.T) {
 	t.Parallel()
 
