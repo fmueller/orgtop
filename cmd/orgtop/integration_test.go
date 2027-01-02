@@ -571,7 +571,9 @@ func TestOverviewScrollsToEverySelectedRepositoryAtTheNarrowestSize(t *testing.T
 	run := newFlow(t, newEndpoint(script), args...)
 	run.refresh()
 
-	first, last := scrollRepository(0), scrollRepository(scrollRepositories-1)
+	// The focus prefix and the counts leave no room for a whole name here, so the
+	// Scope tokens tell the rows apart.
+	first, last := "R1 ", fmt.Sprintf("R%d ", scrollRepositories)
 	top := run.render(narrowWidth, narrowHeight)
 	assertContains(t, top, "OVERVIEW", first)
 	assertAbsent(t, top, last)
@@ -580,6 +582,7 @@ func TestOverviewScrollsToEverySelectedRepositoryAtTheNarrowestSize(t *testing.T
 			len(rows), narrowWidth, narrowHeight, narrowBodyHeight, top)
 	}
 
+	run.press("pgdown")
 	run.press("pgdown")
 	bottom := run.model.View().Content
 	assertContains(t, bottom, "OVERVIEW", last)
@@ -592,6 +595,7 @@ func TestOverviewScrollsToEverySelectedRepositoryAtTheNarrowestSize(t *testing.T
 		t.Errorf("paging past the last row moved the window:\n%s\nwant:\n%s", clamped, bottom)
 	}
 
+	run.press("pgup")
 	run.press("pgup")
 	assertContains(t, run.model.View().Content, first)
 }

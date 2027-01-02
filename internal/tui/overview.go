@@ -17,43 +17,126 @@ const noRecentActivity = "No recent activity in retained snapshot"
 // rowGap separates a repository identity from its counts.
 const rowGap = "  "
 
-// overview is the Overview view's state slot and rendering seam. Repository
-// aggregate rows replace the placeholder body without changing this seam.
+// overview is the Overview view's state slot and rendering seam.
 type overview struct {
 	// viewport is the Overview's own scroll position, moved and clamped by the
 	// mechanism both views share.
 	viewport
+	// focus is the focused Scope row, counted without the quiet-state line that
+	// can precede the rows.
+	focus int
+	// followed is the Scope focus stays on when a refresh reorders the rows. Focus
+	// stays on the first row while it is zero, which lasts until the user moves the
+	// focus or opens its Scope.
+	followed domain.ScopeIdentity
 }
 
 // render returns the Overview body for the shared content area.
-func (o overview) render(state State, width, height int) string {
-	return renderBody(overviewLines(state, width), o.viewport, width, height)
+func (o overview) render(state State, set charset, width, height int) string {
+	aggregates, lead := overviewScopes(state)
+	if len(aggregates) == 0 {
+		return renderBody([]string{overviewStateLine(state.Freshness)}, o.viewport, width, height)
+	}
+
+	lines := make([]string, 0, lead+len(aggregates))
+	if lead > 0 {
+		lines = append(lines, noRecentActivity)
+	}
+	for index, row := range overviewRows(aggregates, state.Scopes.Tokens(), overviewRowWidth(width)) {
+		lines = append(lines, streamFocusPrefix(index == o.focus, set)+row)
+	}
+	return renderStreamBody(lines, o.viewport, width, height, lead+o.focus, set)
 }
 
-// scrolled returns the view moved by one scrolling keystroke.
-func (o overview) scrolled(keystroke string, state State, width, height int) overview {
-	o.viewport = o.viewport.scrolled(keystroke, len(overviewLines(state, width)), height)
+// scrolled returns the view with its focus moved by one keystroke. A keystroke
+// that cannot move the focus does not count as the user moving it.
+func (o overview) scrolled(keystroke string, state State, height int) overview {
+	aggregates, _ := overviewScopes(state)
+	if len(aggregates) == 0 {
+		return o
+	}
+	focus := min(max(stepped(o.focus, keystroke, height), 0), len(aggregates)-1)
+	if focus != o.focus {
+		o.focus, o.followed = focus, aggregates[focus].Scope.Identity()
+	}
+	return o.contained(state, height)
+}
+
+// opened returns the focused Scope and the view that follows it from now on, or
+// false when no Scope row has focus.
+func (o overview) opened(state State) (overview, domain.Scope, bool) {
+	aggregates, _ := overviewScopes(state)
+	if len(aggregates) == 0 {
+		return o, domain.Scope{}, false
+	}
+	scope := aggregates[o.focus].Scope
+	o.followed = scope.Identity()
+	return o, scope, true
+}
+
+// reconciled returns the view after a refresh or a resize: focus stays on the
+// followed Scope, or at its row number when that Scope is no longer selected. A
+// snapshot without Scope rows keeps the position for the next one that has any.
+func (o overview) reconciled(state State, height int) overview {
+	aggregates, _ := overviewScopes(state)
+	if len(aggregates) > 0 && o.followed != (domain.ScopeIdentity{}) {
+		index := slices.IndexFunc(aggregates, func(aggregate domain.ScopeAggregate) bool {
+			return aggregate.Scope.Identity() == o.followed
+		})
+		if index < 0 {
+			index = min(o.focus, len(aggregates)-1)
+		}
+		o.focus, o.followed = index, aggregates[index].Scope.Identity()
+	}
+	return o.contained(state, height)
+}
+
+// contained moves the viewport only enough to reveal the focused row. The first
+// Scope also reveals the quiet-state line above it when the body holds both.
+func (o overview) contained(state State, height int) overview {
+	aggregates, lead := overviewScopes(state)
+	if len(aggregates) == 0 {
+		o.offset = 0
+		return o
+	}
+	o.viewport = o.revealing(lead+o.focus, lead+len(aggregates), height)
+	if o.focus == 0 && height > 1 {
+		o.offset = 0
+	}
 	return o
 }
 
-// overviewLines returns the explicit state lines, the Scope rows, or both.
-func overviewLines(state State, width int) []string {
-	switch state.Freshness {
-	case FreshnessLoading:
-		return []string{"Loading repository activity…"}
-	case FreshnessError:
-		return []string{"Repository activity is unavailable"}
+// overviewScopes returns the Scope rows Overview shows and the number of lines
+// above them: one for the quiet-state line, which cannot take focus. An explicit
+// state line has no Scope rows behind it.
+func overviewScopes(state State) (aggregates []domain.ScopeAggregate, lead int) {
+	if state.Freshness == FreshnessLoading || state.Freshness == FreshnessError {
+		return nil, 0
 	}
+	aggregates = state.Scoped.Aggregates()
+	if len(aggregates) > 0 && !hasObservations(aggregates) {
+		lead = 1
+	}
+	return aggregates, lead
+}
 
-	aggregates := state.Scoped.Aggregates()
-	if len(aggregates) == 0 {
-		return []string{noRecentActivity}
+// overviewStateLine returns the line Overview shows in place of Scope rows.
+func overviewStateLine(freshness Freshness) string {
+	switch freshness {
+	case FreshnessLoading:
+		return "Loading repository activity…"
+	case FreshnessError:
+		return "Repository activity is unavailable"
 	}
-	rows := overviewRows(aggregates, state.Scopes.Tokens(), width)
-	if hasObservations(aggregates) {
-		return rows
+	return noRecentActivity
+}
+
+// overviewRowWidth returns the cells the focus prefix leaves of the view.
+func overviewRowWidth(width int) int {
+	if width < 0 {
+		return unbounded
 	}
-	return append([]string{noRecentActivity}, rows...)
+	return max(width-lipgloss.Width(streamFocusBlank), 0)
 }
 
 // hasObservations reports whether the snapshot confirmed activity or left any
@@ -182,13 +265,24 @@ func fittingLayout(aggregates []domain.ScopeAggregate, tokens map[domain.ScopeId
 }
 
 // budgetedRows lays the layout out again with the labels bounded by the cells
-// its own counts leave of the view.
+// its own counts leave of the view. When a label would have cells left without
+// the focus prefix, it keeps its complete token, and the end of the counts is cut
+// if both do not fit: a cut token can name another Scope, and labelBudget's
+// fallback to the whole view would hide the counts.
 func budgetedRows(aggregates []domain.ScopeAggregate, tokens map[domain.ScopeIdentity]string, layout rowLayout, width int) []string {
 	countsWidth := 0
 	for _, aggregate := range aggregates {
 		countsWidth = max(countsWidth, lipgloss.Width(layout.counts(aggregate)))
 	}
-	return layoutRows(aggregates, scopeLabels(aggregates, tokens, labelBudget(width, countsWidth)), layout)
+	budget := labelBudget(width, countsWidth)
+	remaining := width - lipgloss.Width(rowGap) - countsWidth
+	if remaining > -lipgloss.Width(streamFocusBlank) {
+		budget = remaining
+		for _, token := range tokens {
+			budget = max(budget, lipgloss.Width(token))
+		}
+	}
+	return layoutRows(aggregates, scopeLabels(aggregates, tokens, budget), layout)
 }
 
 // scopeLabels renders the label of every Scope inside the budget of cells.

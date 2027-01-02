@@ -359,12 +359,12 @@ func TestFooterAdvertisesOnlyImplementedControls(t *testing.T) {
 	model, _ := apply(t, newModel(t, "acme/backend"), tea.WindowSizeMsg{Width: 120, Height: 24})
 	content := model.View().Content
 
-	for _, want := range []string{"1 overview", "2 stream", "tab switch", "up/down scroll", "pgup/pgdn page", "q quit"} {
+	for _, want := range []string{"1 overview", "2 stream", "tab switch", "up/down focus", "pgup/pgdn page", "enter events", "q quit"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("footer does not advertise %q:\n%s", want, content)
 		}
 	}
-	for _, unwanted := range []string{"refresh", "inspect", "filter"} {
+	for _, unwanted := range []string{"refresh", "inspect", "filter", "scroll"} {
 		if strings.Contains(strings.ToLower(content), unwanted) {
 			t.Errorf("footer advertises the unimplemented control %q:\n%s", unwanted, content)
 		}
@@ -409,6 +409,12 @@ func TestScrollKeysMoveOnlyTheActiveView(t *testing.T) {
 	if moved.overview.offset == 0 {
 		t.Error("overview offset is 0 after Overview scrolling, want the active view moved")
 	}
+
+	want := focusedOverviewRow(t, moved)
+	returned := scrolled(t, moved, "3", "down", "pgdown", "1")
+	if got := focusedOverviewRow(t, returned); got != want {
+		t.Errorf("overview focus is on repository %d after keys pressed in Rain, want it unmoved on %d", got, want)
+	}
 }
 
 func TestScrollableViewsAccountForHiddenRowsInTheHeader(t *testing.T) {
@@ -424,7 +430,7 @@ func TestScrollableViewsAccountForHiddenRowsInTheHeader(t *testing.T) {
 			model:      scrollOverviewModel(t, scrollRepositories),
 			wantFirst:  "scopes 1-8 of 20",
 			keystrokes: []string{"pgdown"},
-			wantMoved:  "scopes 9-16 of 20",
+			wantMoved:  "scopes 2-9 of 20",
 		},
 		{
 			name:       "stream",
@@ -462,8 +468,23 @@ func TestOverviewAccountsForHiddenQuietScopesAfterItsEmptyState(t *testing.T) {
 		t.Fatalf("quiet Overview does not account for the Scope rows below its empty-state line:\n%s", content)
 	}
 	moved := scrolled(t, model, "pgdown")
-	if content := moved.View().Content; !strings.Contains(content, "scopes 8-15 of 20") {
+	if content := moved.View().Content; !strings.Contains(content, "scopes 2-9 of 20") {
 		t.Errorf("scrolled quiet Overview reports the wrong Scope range:\n%s", content)
+	}
+	last := scrolled(t, moved, "pgdown", "pgdown")
+	if content := last.View().Content; !strings.Contains(content, "scopes 13-20 of 20") {
+		t.Errorf("quiet Overview at its end reports the wrong Scope range:\n%s", content)
+	}
+}
+
+// TestOverviewOmitsTheRangeWhenEveryQuietScopeIsVisible guards RG-012: only a
+// hidden Scope row is accounted for, not the quiet line a short body gives up.
+func TestOverviewOmitsTheRangeWhenEveryQuietScopeIsVisible(t *testing.T) {
+	model := publishSnapshot(newModel(t, "acme/backend"), testScope(t, "acme/backend"), nil)
+	model, _ = apply(t, model, tea.WindowSizeMsg{Width: wideWidth, Height: chromeLines + 1})
+
+	if content := model.View().Content; strings.Contains(content, "1-1") {
+		t.Errorf("the header reports a range although no Scope is hidden:\n%s", content)
 	}
 }
 
@@ -484,8 +505,8 @@ func TestScrollableViewsPreservePositionThroughZeroBodyRows(t *testing.T) {
 	t.Run("overview", func(t *testing.T) {
 		model, _ := apply(t, scrollOverviewModel(t, scrollRepositories),
 			tea.WindowSizeMsg{Width: wideWidth, Height: scrollTerminalHeight})
-		model = scrolled(t, model, "pgdown")
-		wantOffset, wantRange := model.overview.offset, "scopes 9-16 of 20"
+		model = scrolled(t, model, "pgdown", "pgdown")
+		wantOffset, wantRange := model.overview.offset, "scopes 10-17 of 20"
 
 		collapsed, _ := apply(t, model,
 			tea.WindowSizeMsg{Width: narrowWidth, Height: chromeLines},

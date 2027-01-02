@@ -258,7 +258,7 @@ func TestOverviewRetainsIdentityAndCountsAtNarrowSizes(t *testing.T) {
 		t.Fatalf("narrow overview rendered %d rows, want 3:\n%v", len(rows), rows)
 	}
 	for index, want := range []string{"R1", "R3", "R2"} {
-		if !strings.HasPrefix(strings.TrimSpace(rows[index]), want+" ") {
+		if !strings.HasPrefix(withoutFocusPrefix(rows[index]), want+" ") {
 			t.Errorf("narrow row %d is %q, want the Scope token %q", index, rows[index], want)
 		}
 	}
@@ -431,7 +431,9 @@ func topOverviewRow(t *testing.T, model Model) int {
 	return overviewRowAt(t, model, 0)
 }
 
-func TestOverviewScrollKeysWindowTheRowsWithinBounds(t *testing.T) {
+// TestOverviewKeysMoveFocusWithinBounds guards FR-002: every key moves the focus,
+// and the window follows only as far as it has to.
+func TestOverviewKeysMoveFocusWithinBounds(t *testing.T) {
 	model, _ := apply(t, scrollOverviewModel(t, scrollRepositories),
 		tea.WindowSizeMsg{Width: wideWidth, Height: scrollTerminalHeight})
 	lastTop := scrollRepositories - scrollBodyHeight + 1
@@ -439,20 +441,26 @@ func TestOverviewScrollKeysWindowTheRowsWithinBounds(t *testing.T) {
 	cases := []struct {
 		name       string
 		keystrokes []string
+		wantFocus  int
 		wantTop    int
 	}{
-		{name: "initial", wantTop: 1},
-		{name: "down", keystrokes: []string{"down"}, wantTop: 2},
-		{name: "up clamps at the first repository", keystrokes: []string{"down", "up", "up"}, wantTop: 1},
-		{name: "page down", keystrokes: []string{"pgdown"}, wantTop: 1 + scrollBodyHeight},
-		{name: "page up returns", keystrokes: []string{"pgdown", "pgup"}, wantTop: 1},
-		{name: "page down clamps at the last window", keystrokes: []string{"pgdown", "pgdown", "pgdown", "pgdown"}, wantTop: lastTop},
-		{name: "down clamps at the last window", keystrokes: []string{"pgdown", "pgdown", "pgdown", "down", "down"}, wantTop: lastTop},
+		{name: "initial", wantFocus: 1, wantTop: 1},
+		{name: "down inside the window", keystrokes: []string{"down"}, wantFocus: 2, wantTop: 1},
+		{name: "up stops at the first repository", keystrokes: []string{"down", "up", "up"}, wantFocus: 1, wantTop: 1},
+		{name: "page down", keystrokes: []string{"pgdown"}, wantFocus: 1 + scrollBodyHeight, wantTop: 2},
+		{name: "page up returns", keystrokes: []string{"pgdown", "pgup"}, wantFocus: 1, wantTop: 1},
+		{name: "page down stops at the last repository", keystrokes: []string{"pgdown", "pgdown", "pgdown", "pgdown"}, wantFocus: scrollRepositories, wantTop: lastTop},
+		{name: "down stops at the last repository", keystrokes: []string{"pgdown", "pgdown", "pgdown", "down", "down"}, wantFocus: scrollRepositories, wantTop: lastTop},
+		{name: "up leaves the last window in place", keystrokes: []string{"pgdown", "pgdown", "pgdown", "up"}, wantFocus: scrollRepositories - 1, wantTop: lastTop},
+		{name: "page up from the last repository", keystrokes: []string{"pgdown", "pgdown", "pgdown", "pgup"}, wantFocus: lastTop - 1, wantTop: lastTop - 1},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			scrolledModel := scrolled(t, model, testCase.keystrokes...)
+			if got := focusedOverviewRow(t, scrolledModel); got != testCase.wantFocus {
+				t.Errorf("focus is on repository %d, want %d", got, testCase.wantFocus)
+			}
 			if got := topOverviewRow(t, scrolledModel); got != testCase.wantTop {
 				t.Errorf("top row is repository %d, want %d", got, testCase.wantTop)
 			}
@@ -515,8 +523,8 @@ func TestOverviewClampsTheWindowAfterResize(t *testing.T) {
 func TestOverviewKeepsItsPositionAcrossViewSwitches(t *testing.T) {
 	model, _ := apply(t, scrollOverviewModel(t, scrollRepositories),
 		tea.WindowSizeMsg{Width: wideWidth, Height: scrollTerminalHeight})
-	model = scrolled(t, model, "down", "down", "down")
-	want := topOverviewRow(t, model)
+	model = scrolled(t, model, "pgdown", "down", "down")
+	want, wantFocus := topOverviewRow(t, model), focusedOverviewRow(t, model)
 
 	switched := scrolled(t, model, "2", "tab", "tab")
 	if switched.mode != ModeOverview {
@@ -524,6 +532,9 @@ func TestOverviewKeepsItsPositionAcrossViewSwitches(t *testing.T) {
 	}
 	if got := topOverviewRow(t, switched); got != want {
 		t.Errorf("top row after a view switch is repository %d, want %d", got, want)
+	}
+	if got := focusedOverviewRow(t, switched); got != wantFocus {
+		t.Errorf("focus after a view switch is on repository %d, want %d", got, wantFocus)
 	}
 }
 

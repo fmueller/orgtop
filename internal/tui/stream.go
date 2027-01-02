@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,9 +27,9 @@ const streamGaps = 4
 // these are Stream's.
 const streamChrome = 2
 
-// streamFocusBlank reserves the two cells every Stream row uses for focus
-// feedback. Keeping the prefix on unfocused rows preserves the column alignment
-// while the marker moves with focus.
+// streamFocusBlank reserves the two cells every Stream and Overview row uses for
+// focus feedback. Keeping the prefix on unfocused rows preserves the column
+// alignment while the marker moves with focus.
 const streamFocusBlank = "  "
 
 // boundedDisclosure is what Stream adds to its event count when the FR-006 bound
@@ -50,10 +51,76 @@ type stream struct {
 	// independently from the first visible row so movement within a window does
 	// not needlessly scroll it.
 	focus int
+	// filter narrows the listed events. It is active only while Stream is the
+	// active view, because leaving Stream clears it.
+	filter domain.StreamFilter
 	// detail is the bounded event detail `enter` opens over the focused event.
 	// It is Stream's own state, so the focused event and the row viewport it
 	// returns to are untouched while it is open.
 	detail streamDetail
+}
+
+// events returns the prepared events Stream lists under its filter.
+func (s stream) events(state State) []domain.ScopedEvent {
+	return s.filter.Apply(state.Scoped.StreamEvents())
+}
+
+// filtered returns the view under another filter. Focus stays on its event when
+// that event still matches and moves to the newest match otherwise.
+func (s stream) filtered(filter domain.StreamFilter, state State, width, height int) stream {
+	before := s.events(state)
+	s.filter = filter
+	if s.focus < len(before) {
+		s.focus, _ = eventIndex(s.events(state), before[s.focus].Event.ID)
+	}
+	_, lines, rowHeight := s.content(state, width, height)
+	return s.contained(len(lines), rowHeight)
+}
+
+// narrowed applies one condition key. `c` steps the category, and `a` and `p` take
+// the actor or pull request of the focused event, or clear that condition when it
+// is active. The keys act only on the list, so they do nothing over an open detail
+// and in the loading and error states (v0.3.0 FR-005).
+func (s stream) narrowed(keystroke string, state State, width, height int) stream {
+	if s.detail.open || state.Freshness == FreshnessLoading || state.Freshness == FreshnessError {
+		return s
+	}
+	var focused domain.Event
+	if events := s.events(state); s.focus < len(events) {
+		focused = events[s.focus].Event
+	}
+	filter := s.filter
+	switch keystroke {
+	case "c":
+		filter.Category = nextCategory(filter.Category)
+	case "a":
+		filter.Actor = toggledCondition(filter.Actor, focused.Actor)
+	case "p":
+		filter.PullRequest = toggledCondition(filter.PullRequest, focused.PullRequest())
+	default:
+		return s
+	}
+	return s.filtered(filter, state, width, height)
+}
+
+// toggledCondition clears an active condition and otherwise takes the focused
+// event's value, whose zero value leaves the condition inactive.
+func toggledCondition[C comparable](active, focused C) C {
+	var none C
+	if active != none {
+		return none
+	}
+	return focused
+}
+
+// nextCategory returns the category after the given one in the published order.
+// No category comes before the first and after the last.
+func nextCategory(category domain.Category) domain.Category {
+	next := slices.Index(categoryOrder, category) + 1
+	if next == len(categoryOrder) {
+		return ""
+	}
+	return categoryOrder[next]
 }
 
 // render returns the Stream body for the shared content area: the sticky chrome
@@ -61,14 +128,14 @@ type stream struct {
 // both, because it is a bounded reading of one event rather than a pane beside
 // the list it was opened from.
 func (s stream) render(state State, set charset, width, height int) string {
-	if lines, _, open := detailContent(state, s.detail, width); open {
+	if lines, _, open := s.detailContent(state, width); open {
 		return renderBody(lines, s.detail.viewport, width, height)
 	}
 	focus := -1
-	if streamStateLine(state.Freshness, len(state.Scoped.StreamEvents())) == "" {
+	if s.stateLine(state.Freshness, len(s.events(state))) == "" {
 		focus = s.focus
 	}
-	chrome, lines, rowHeight := streamContentFor(state, width, height, focus, set)
+	chrome, lines, rowHeight := s.contentFor(state, width, height, focus, set)
 	rendered := make([]string, 0, len(chrome)+1)
 	for _, line := range chrome {
 		rendered = append(rendered, bodyStyle.Render(shorten(line, width)))
@@ -80,25 +147,15 @@ func (s stream) render(state State, set charset, width, height int) string {
 // scrolled returns the view moved by one scrolling keystroke over the rows that
 // remain once Stream's own chrome has taken its lines.
 func (s stream) scrolled(keystroke string, state State, width, height int) stream {
-	if lines, _, open := detailContent(state, s.detail, width); open {
+	if lines, _, open := s.detailContent(state, width); open {
 		// Detail has no focused line, so its offset moves directly by one row
 		// or by the detail rows the body holds, and clamps against them alone.
 		s.detail.viewport = s.detail.scrolled(keystroke, len(lines), height)
 		return s
 	}
-	_, lines, rowHeight := streamContent(state, width, height)
+	_, lines, rowHeight := s.content(state, width, height)
 	s = s.contained(len(lines), rowHeight)
-	step := max(rowHeight, 1)
-	switch keystroke {
-	case "up":
-		s.focus--
-	case "down":
-		s.focus++
-	case "pgup":
-		s.focus -= step
-	case "pgdown":
-		s.focus += step
-	}
+	s.focus = stepped(s.focus, keystroke, rowHeight)
 	return s.contained(len(lines), rowHeight)
 }
 
@@ -109,42 +166,35 @@ func (s stream) contained(count, height int) stream {
 		return s
 	}
 	s.focus = min(max(s.focus, 0), count-1)
-	if height == 0 {
-		s.offset = s.retained(count)
-		return s
-	}
-	s.offset = s.clamped(count, height)
-	if height < 0 {
-		return s
-	}
-	if s.focus < s.offset {
-		s.offset = s.focus
-	} else if s.focus >= s.offset+height {
-		s.offset = s.focus - height + 1
-	}
+	s.viewport = s.revealing(s.focus, count, height)
 	return s
 }
 
-// streamContent returns Stream's sticky chrome lines, the scrollable lines
-// beneath them, and the height those lines are windowed and clamped against.
+// content returns Stream's sticky chrome lines, the scrollable lines beneath
+// them, and the height those lines are windowed and clamped against.
 // Rendering and scrolling both go through it, so the clamp and the render cannot
 // disagree about how many rows the content area holds.
 //
 // The chrome describes rows, so the explicit states are given none, and it is
 // subordinate to content: a content area that cannot hold all of it keeps one
 // event row, dropping the coverage disclosure before the column headings that
-// name what the remaining row means (FR-010, A-010).
-func streamContent(state State, width, height int) (chrome []string, lines []string, rowHeight int) {
-	return streamContentFor(state, width, height, -1, charsetASCII)
+// name what the remaining row means (FR-010, A-010). A filter reverses that
+// order and keeps its coverage line above the no-match state, so a body of two
+// rows still says why events are missing (v0.3.0 FR-006).
+func (s stream) content(state State, width, height int) (chrome []string, lines []string, rowHeight int) {
+	return s.contentFor(state, width, height, -1, charsetASCII)
 }
 
-// streamContentFor returns Stream's content with the focused row marked when a
+// contentFor returns Stream's content with the focused row marked when a
 // render has a focus index. Scrolling and clamp calculations pass -1 because
 // they need only the prepared row count; keeping that path independent prevents
 // visual feedback from changing navigation semantics.
-func streamContentFor(state State, width, height, focus int, set charset) (chrome []string, lines []string, rowHeight int) {
-	events := state.Scoped.StreamEvents()
-	if line := streamStateLine(state.Freshness, len(events)); line != "" {
+func (s stream) contentFor(state State, width, height, focus int, set charset) (chrome []string, lines []string, rowHeight int) {
+	events := s.events(state)
+	if line := s.stateLine(state.Freshness, len(events)); line != "" {
+		if line == noMatchingEvents && (height < 0 || height > 1) {
+			return []string{s.coverage(state, 0, width)}, []string{line}, height - 1
+		}
 		return nil, []string{line}, height
 	}
 
@@ -152,13 +202,80 @@ func streamContentFor(state State, width, height, focus int, set charset) (chrom
 	if height == 0 {
 		return nil, renderStreamRows(laid.rows, focus, set), 0
 	}
-	chrome = []string{streamCoverage(len(events), state.Scoped.RetainedEvents(), state.Scoped.TotalEvents(), state.Scoped.Truncated()), laid.heading.String()}
+	chrome = []string{s.coverage(state, len(events), width), laid.heading.String()}
 	// A non-positive height is unbounded and holds all of it; a bounded one
-	// gives up chrome lines, the disclosure first, to keep one event row.
+	// gives up chrome lines to keep one event row.
 	for height > 0 && len(chrome) >= height {
-		chrome = chrome[1:]
+		if s.filter.Active() {
+			chrome = chrome[:len(chrome)-1]
+		} else {
+			chrome = chrome[1:]
+		}
 	}
 	return chrome, renderStreamRows(laid.rows, focus, set), height - len(chrome)
+}
+
+// coverage returns the disclosure above the count listed events. Under a filter
+// it names every condition and the count unfiltered Stream lists. A line too
+// wide for the view shortens the Scope label first (v0.3.0 FR-006).
+func (s stream) coverage(state State, count, width int) string {
+	retained, total := state.Scoped.RetainedEvents(), state.Scoped.TotalEvents()
+	if !s.filter.Active() {
+		return streamCoverage(count, retained, total, state.Scoped.Truncated())
+	}
+	line := []string{fmt.Sprintf("%d of %s", count, eventCount.of(len(state.Scoped.StreamEvents())))}
+	rest := narrowingTexts(s.filter)
+	if total > retained {
+		rest = append(rest, newestOf(retained, total))
+	}
+	if s.filter.HasScope() {
+		budget := unbounded
+		if width >= 0 {
+			others := strings.Join(slices.Concat(line, []string{""}, rest), separator)
+			budget = max(width-lipgloss.Width(others), 0)
+		}
+		line = append(line, filterScopeLabel(s.filter.Scope, state.Scopes.Tokens(), budget))
+	}
+	return strings.Join(append(line, rest...), separator)
+}
+
+// droppedLabelWidth is the fewest cells a label without a token shortens to. It is
+// the narrowest column Rain gives a Scope when a page holds several.
+const droppedLabelWidth = 12
+
+// filterScopeLabel names the filter's Scope inside a budget of cells. The label
+// shrinks no further than its token. A Scope the current selection dropped has no
+// token, so its label keeps droppedLabelWidth cells and the line still names it.
+func filterScopeLabel(scope domain.Scope, tokens map[domain.ScopeIdentity]string, budget int) string {
+	if budget >= 0 {
+		minimum := droppedLabelWidth
+		if token, selected := tokens[scope.Identity()]; selected {
+			minimum = lipgloss.Width(token)
+		}
+		budget = max(budget, minimum)
+	}
+	return shortenScopeLabel(scope, tokens, budget)
+}
+
+// narrowingTexts names the filter's conditions besides its Scope, in the order
+// the coverage line lists them. Source text is escaped before it is measured.
+func narrowingTexts(filter domain.StreamFilter) []string {
+	var texts []string
+	if filter.Category != "" {
+		texts = append(texts, categoryText(filter.Category, registerRich))
+	}
+	if filter.Actor != "" {
+		texts = append(texts, "by "+escapeControls(filter.Actor))
+	}
+	if (filter.PullRequest != domain.PullRequest{}) {
+		texts = append(texts, escapeControls(filter.PullRequest.Repository.String()+" "+filter.PullRequest.Ref))
+	}
+	return texts
+}
+
+// newestOf states how many of the source's events the snapshot retained.
+func newestOf(retained, total int) string {
+	return fmt.Sprintf("newest %d of %d", retained, total)
 }
 
 // streamCoverage states how much activity the list represents. The visible row
@@ -170,7 +287,7 @@ func streamCoverage(count, retained, total int, truncated bool) string {
 	showing := "showing " + eventCount.of(count) + " (retained)"
 	bounds := "newest 100 per repository" + separator + "newest 500 globally"
 	if total > retained && retained > 0 {
-		return showing + separator + boundedDisclosure + separator + fmt.Sprintf("newest %d of %d", retained, total) + separator + bounds
+		return showing + separator + boundedDisclosure + separator + newestOf(retained, total) + separator + bounds
 	}
 	if truncated {
 		return showing + separator + boundedDisclosure
@@ -178,19 +295,26 @@ func streamCoverage(count, retained, total int, truncated bool) string {
 	return showing
 }
 
-// streamStateLine returns the single explicit line Stream renders in place of
-// its rows, or the empty string when the snapshot has events to lay out.
-func streamStateLine(freshness Freshness, events int) string {
+// noMatchingEvents is the explicit state of a filter that keeps no event. The
+// snapshot itself may hold activity, so it never reads as noRecentActivity.
+const noMatchingEvents = "No matching events in retained snapshot"
+
+// stateLine returns the single explicit line Stream renders in place of its
+// rows, or the empty string when it has events to lay out.
+func (s stream) stateLine(freshness Freshness, events int) string {
 	switch freshness {
 	case FreshnessLoading:
 		return "Loading recent events…"
 	case FreshnessError:
 		return "Recent events are unavailable"
 	}
-	if events == 0 {
-		return noRecentActivity
+	switch {
+	case events > 0:
+		return ""
+	case s.filter.Active():
+		return noMatchingEvents
 	}
-	return ""
+	return noRecentActivity
 }
 
 // streamLayout labels one row layout: which shared register names the category,
@@ -315,8 +439,8 @@ func streamFocusPrefix(focused bool, set charset) string {
 	return "> "
 }
 
-// renderStreamBody windows and shortens Stream rows while preserving the focus
-// marker at the smallest positive widths. The generic body renderer quite
+// renderStreamBody windows and shortens Stream or Overview rows while preserving
+// the focus marker at the smallest positive widths. The generic body renderer quite
 // correctly announces a shortened line with `…`, but that would hide the one
 // character that tells the operator which row an arrow key moved to.
 func renderStreamBody(lines []string, view viewport, width, height, focus int, set charset) string {
@@ -449,8 +573,8 @@ func rowDetail(event domain.Event) string {
 // showing an explicit state line has no focused event to read, so `enter` there
 // opens nothing rather than a detail with no facts behind it.
 func (s stream) openedDetail(state State) stream {
-	events := state.Scoped.StreamEvents()
-	if streamStateLine(state.Freshness, len(events)) != "" || s.focus < 0 || s.focus >= len(events) {
+	events := s.events(state)
+	if s.stateLine(state.Freshness, len(events)) != "" || s.focus < 0 || s.focus >= len(events) {
 		return s
 	}
 	s.detail = s.detail.opened(events[s.focus].Event.ID)
@@ -477,11 +601,11 @@ func (s stream) followedDetail(state State, width, height int) stream {
 	if !s.detail.open {
 		return s
 	}
-	lines, _, open := detailContent(state, s.detail, width)
+	lines, _, open := s.detailContent(state, width)
 	if !open {
 		return s.closedDetail()
 	}
-	index, _ := eventIndex(state.Scoped.StreamEvents(), s.detail.eventID)
+	index, _ := eventIndex(s.events(state), s.detail.eventID)
 	s.focus = index
 	if height == 0 {
 		s.detail.offset = s.detail.retained(len(lines))

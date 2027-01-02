@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -65,11 +66,16 @@ func evidenceFor(t *testing.T, prefix, repository string, count int, outcome dom
 	return retained
 }
 
+// withoutFocusPrefix returns the row behind Overview's focus prefix.
+func withoutFocusPrefix(row string) string {
+	return strings.TrimLeft(row, "▸> ")
+}
+
 // rowFor returns the rendered body row carrying the Scope token.
 func rowFor(t *testing.T, rows []string, token string) string {
 	t.Helper()
 	for _, row := range rows {
-		if strings.HasPrefix(strings.TrimSpace(row), token+" ") {
+		if strings.HasPrefix(withoutFocusPrefix(row), token+" ") {
 			return row
 		}
 	}
@@ -105,7 +111,7 @@ func TestOverviewRendersMixedScopesInPreparedOrder(t *testing.T) {
 		t.Fatalf("overview rendered %d rows, want one per Scope:\n%v", len(rows), rows)
 	}
 	for index, want := range wantLabels {
-		if !strings.HasPrefix(strings.TrimSpace(rows[index]), want) {
+		if !strings.HasPrefix(withoutFocusPrefix(rows[index]), want) {
 			t.Errorf("row %d is %q, want it to start with the Scope label %q", index, rows[index], want)
 		}
 	}
@@ -302,7 +308,7 @@ func TestOverviewKeepsMixedScopesReadableAtTheMinimumTerminal(t *testing.T) {
 	if len(rows) == 0 {
 		t.Fatalf("the 40x10 overview rendered no Scope row:\n%s", content)
 	}
-	if !strings.HasPrefix(strings.TrimSpace(rows[0]), "R1 ") {
+	if !strings.HasPrefix(withoutFocusPrefix(rows[0]), "R1 ") {
 		t.Errorf("the 40x10 primary row %q loses its Scope token", rows[0])
 	}
 	for index, row := range rows {
@@ -341,6 +347,47 @@ func TestOverviewShortensLongLabelsIntoTheRowBudget(t *testing.T) {
 			label, _, _ := strings.Cut(row, rowGap)
 			if !strings.Contains(label, shortenedMark) {
 				t.Errorf("label %q is not shortened into the budget the counts leave", label)
+			}
+		})
+	}
+}
+
+// TestOverviewKeepsTokensAndCountsBesideTheFocusPrefix guards A-081: when the
+// prefix leaves too few cells, the end of the counts is cut. A cut `P10` would
+// name the Scope of `P1`, and a whole label would hide the counts.
+func TestOverviewKeepsTokensAndCountsBesideTheFocusPrefix(t *testing.T) {
+	api := "acme/platform-services"
+	scopes := make([]domain.Scope, 0, 12)
+	for index := range cap(scopes) {
+		scopes = append(scopes, pathScope(t, api, fmt.Sprintf("s%02d", index)))
+	}
+
+	for _, testCase := range []struct {
+		width  int
+		events int
+		want   string
+	}{
+		{width: narrowWidth - 1, events: 4, want: "4 act · 4 PR~ · 4 PR evts"},
+		{width: narrowWidth, events: 4, want: "4 act · 4 PR~ · 4 PR evts"},
+		{width: narrowWidth, events: 10, want: "10 act · 10 PR~ · 10 PR evts"},
+	} {
+		t.Run(fmt.Sprintf("%d events at %d", testCase.events, testCase.width), func(t *testing.T) {
+			retained := make([]domain.EventEvidence, 0, testCase.events)
+			for index := range testCase.events {
+				retained = append(retained, domain.EventEvidence{
+					Event:   testEvent(t, strconv.Itoa(index), api, domain.CategoryPullRequest, domain.EntityPullRequest),
+					Outcome: domain.CompleteOutcome(domain.ProvenanceCurrentPR, mustChangedPaths(t, "s00/main.go")),
+				})
+			}
+			content := renderAt(t, scopedModel(t, scopeSet(t, scopes...), retained), testCase.width, wideHeight)
+			assertFits(t, content, testCase.width, wideHeight)
+
+			rows := bodyLines(t, content)
+			for index := range scopes {
+				rowFor(t, rows, "P"+strconv.Itoa(index+1))
+			}
+			if !strings.Contains(rows[0], testCase.want) {
+				t.Errorf("row %q loses the counts %q", rows[0], testCase.want)
 			}
 		})
 	}

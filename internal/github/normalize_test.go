@@ -409,6 +409,54 @@ func TestNormalizeEventsIgnoresNonPositiveEntityNumbers(t *testing.T) {
 	}
 }
 
+// TestNormalizeEventsBuildsLinksFromValidatedIdentities guards A-010. Every page
+// carries URL fields that name another host, so a link copied from the response
+// fails each case, including the ones without a usable number or SHA.
+func TestNormalizeEventsBuildsLinksFromValidatedIdentities(t *testing.T) {
+	const urls = `"url":"https://evil.example/x/y/pull/9","html_url":"https://evil.example/x/y/pull/9",` +
+		`"_links":{"html":{"href":"https://evil.example/x/y/pull/9"}}`
+	const head = "9c1f0a1b2c3d4e5f60718293a4b5c6d7e8f90123"
+	tests := []struct {
+		name      string
+		eventType string
+		payload   string
+		want      string
+	}{
+		{"pull request", "PullRequestEvent", `{"number":9,"pull_request":{"number":42,` + urls + `}}`, "https://github.com/acme/api/pull/42"},
+		{"review", "PullRequestReviewEvent", `{"review":{` + urls + `},"pull_request":{"number":42,` + urls + `}}`, "https://github.com/acme/api/pull/42"},
+		{"review comment", "PullRequestReviewCommentEvent", `{"comment":{` + urls + `},"pull_request":{"number":42,` + urls + `}}`, "https://github.com/acme/api/pull/42"},
+		{"comment on a pull request", "IssueCommentEvent", `{"comment":{` + urls + `},"issue":{"number":42,` + urls + `,"pull_request":{` + urls + `}}}`, "https://github.com/acme/api/pull/42"},
+		{"comment on an issue", "IssueCommentEvent", `{"comment":{` + urls + `},"issue":{"number":7,` + urls + `}}`, "https://github.com/acme/api/issues/7"},
+		{"push", "PushEvent", `{"before":"` + shaBefore + `","head":"` + head + `","commits":[{"sha":"` + shaBefore + `",` + urls + `}]}`, "https://github.com/acme/api/commit/" + head},
+
+		{"pull request without a number", "PullRequestEvent", `{"pull_request":{` + urls + `}}`, ""},
+		{"review numbered zero", "PullRequestReviewEvent", `{"pull_request":{"number":0,` + urls + `}}`, ""},
+		{"review comment without a pull request", "PullRequestReviewCommentEvent", `{"comment":{` + urls + `}}`, ""},
+		{"comment on a negative issue number", "IssueCommentEvent", `{"issue":{"number":-7,` + urls + `}}`, ""},
+		{"comment without an issue", "IssueCommentEvent", `{"comment":{` + urls + `}}`, ""},
+		{"push without a head", "PushEvent", `{"before":"` + shaBefore + `",` + urls + `}`, ""},
+		{"push with a short head", "PushEvent", `{"head":"9c1f0a1",` + urls + `}`, ""},
+		{"push with a head that is no SHA", "PushEvent", `{"head":"../../../evil.example/0123456789abcdef01",` + urls + `}`, ""},
+		{"push with an all-zero head", "PushEvent", `{"head":"` + shaZero + `",` + urls + `}`, ""},
+		{"star", "WatchEvent", `{"action":"started",` + urls + `}`, ""},
+		{"issue event", "IssuesEvent", `{"issue":{"number":7,` + urls + `}}`, ""},
+		{"event without a payload", "PullRequestEvent", `null`, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			page := `[{"id":"1","type":"` + test.eventType + `","created_at":"2026-08-22T10:30:00Z",` +
+				`"repo":{"name":"acme/api",` + urls + `},"payload":` + test.payload + `}]`
+			events, err := github.NormalizeEvents(mustParseRepository(t, "acme/api"), []byte(page))
+			if err != nil {
+				t.Fatalf("normalizing the page failed: %v", err)
+			}
+			if got := events[0].Link; got != test.want {
+				t.Errorf("Link = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestNormalizeEventsTreatsUnknownTypeCaseVariationAsOther(t *testing.T) {
 	event := normalizeOne(t, "acme/backend", "unsupported_case_variant_type.json")
 	if event.Category != domain.CategoryOther {

@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-23T20:15:40Z"
-active_spec_version: v0.2.0
-active_spec_path: specs/v0.2.0.md
+updated_at: "2026-12-24T19:00:04Z"
+active_spec_version: v0.3.0
+active_spec_path: specs/v0.3.0.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
 next_action: Select the next eligible task
-last_verification_result: pass for T-135-describe-merged-pull-requests-as-merged at 2026-12-23T20:15:40Z
+last_verification_result: pass for T-139-shorten-a-dropped-scope-label at 2026-12-24T19:00:04Z
 relevant_artifacts: []
 continuation_notes:
     - This repository is using manual Taskrail-style workflow scaffolding until the product replaces more of the bootstrap steps.
@@ -18,7 +18,7 @@ continuation_notes:
 
 ## Active Spec
 
-- `specs/v0.2.0.md`
+- `specs/v0.3.0.md`
 
 ## Current Focus
 
@@ -34,7 +34,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-135-describe-merged-pull-requests-as-merged at 2026-12-23T20:15:40Z
+- pass for T-139-shorten-a-dropped-scope-label at 2026-12-24T19:00:04Z
 
 ## Next Action
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 7
+- todo: 0
 - in_progress: 0
-- completed: 131
+- completed: 139
 - blocked: 0
 - cancelled: 0
